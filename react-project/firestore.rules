@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default: Block everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Allow user to read/write only their own data
+    match /users/{userId}/statements/{statementId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Allow transactions under each statement
+      match /transactions/{transactionDoc} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+}

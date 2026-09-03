@@ -1,0 +1,535 @@
+import { useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
+import {
+  employeeIDExists,
+  createFirebaseEmployeeAccount,
+  generatePersonalAccessKey,
+  generateVerificationCode,
+  getSession,
+  saveProfile,
+  sendVerificationEmail,
+  sendCredentialsEmail,
+} from "../services/auth";
+import logo from "../assets/converted_images.jpeg";
+
+
+function Profile({ onComplete, onCancel }) {
+  const session = getSession();
+
+  const [step, setStep] = useState(1);
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [expectedCode, setExpectedCode] = useState("");
+  const [personalAccessKey, setPersonalAccessKey] = useState("");
+  const [error, setError] = useState("");
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+
+  // Returning, already-logged-in user — show a simple details card only.
+  if (session?.user) {
+    return (
+      <div className="min-h-screen bg-[#f5f6f8] text-slate-900 flex items-center justify-center p-6">
+        <section className="w-full max-w-sm rounded-2xl bg-slate-900 p-6 text-white shadow-sm">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F59E0B]">
+                Login details
+              </p>
+              <div className="flex items-center gap-3">
+                <img src={logo} alt="Statemently Logo" className="size-8" />
+              <h2 className="mt-2 text-lg font-semibold">
+                AV Thomas &amp; Associates
+              </h2>
+              </div>
+            </div>
+            <div className="flex size-9 items-center justify-center rounded-lg bg-white/10">
+              <KeyRound className="size-4 text-[#A01A7D]" />
+            </div>
+          </div>
+          <div className="mt-7 space-y-4 border-t border-white/10 pt-5">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
+                Username
+              </p>
+              <p className="mt-1 text-sm font-medium text-white">
+                {session.user.employeeID}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
+                Access credentials
+              </p>
+              <p className="mt-1 text-sm font-medium text-white">
+                STA-XXXXXXX
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <Mail className="size-4 text-slate-400" />
+                <p className="text-xs text-slate-400">
+                  Check your email inbox for full access details
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // New user — full signup wizard.
+  const handleStartVerification = async () => {
+    const trimmedUsername = username.trim();
+    
+    if (!trimmedUsername || !email.trim()) {
+      setError("Please enter an employee ID and email address.");
+      return;
+    }
+    
+    // Validate employee ID length
+    if (trimmedUsername.length < 3) {
+      setError("Employee ID must be at least 3 characters long.");
+      return;
+    }
+    if (trimmedUsername.length > 50) {
+      setError("Employee ID must not exceed 50 characters.");
+      return;
+    }
+    
+    // Validate employee ID characters (alphanumeric, dots, hyphens, underscores only)
+    if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+      setError("Employee ID can only contain letters, numbers, dots (.), hyphens (-), and underscores (_).");
+      return;
+    }
+    
+    // Validate email format
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail.includes("@") || trimmedEmail.length < 5 || !trimmedEmail.includes(".")) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (employeeIDExists(trimmedUsername)) {
+      setError("That employee ID is already in use.");
+      return;
+    }
+
+    setIsSendingCode(true);
+    setError("");
+    try {
+      const code = generateVerificationCode();
+      await sendVerificationEmail(trimmedEmail.toLowerCase(), code);
+      setExpectedCode(code);
+      setVerificationCode("");
+      setStep(2);
+    } catch (err) {
+      console.error("Failed to send verification email:", err);
+      setError("Couldn't send the verification email. Please try again.");
+    } finally {
+      setIsSendingCode(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setIsSendingCode(true);
+    setVerificationCode("");
+    setError("");
+    try {
+      const code = generateVerificationCode();
+      await sendVerificationEmail(email.trim().toLowerCase(), code);
+      setExpectedCode(code);
+    } catch (err) {
+      console.error("Failed to resend code:", err);
+      setError("Couldn't resend the code. Please try again.");
+    } finally {
+      setIsSendingCode(false);
+    }
+  };
+
+  const handleVerify = async () => {
+    if (verificationCode.trim() !== expectedCode) {
+      setError("The verification code is incorrect. Please check your email and try again.");
+      return;
+    }
+
+    setIsVerifying(true);
+    try {
+      const generatedKey = generatePersonalAccessKey();
+      const trimmedUsername = username.trim();
+      const trimmedEmail = email.trim().toLowerCase();
+
+      await createFirebaseEmployeeAccount(trimmedUsername, generatedKey);
+
+      saveProfile({
+        employeeID: trimmedUsername,
+        email: trimmedEmail,
+        personalAccessKey: generatedKey,
+        emailVerified: true,
+        name: trimmedUsername,
+      });
+
+      try {
+        await sendCredentialsEmail(trimmedEmail, trimmedUsername, generatedKey);
+      } catch (err) {
+        console.error("Failed to send credentials email:", err);
+      }
+
+      setPersonalAccessKey(generatedKey);
+      setError("");
+      setStep(3);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f5f6f8] text-slate-900">
+      <header className="mt-10">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <div>
+            <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
+              Profile
+            </h1>
+          </div>
+          <span className="hidden items-center gap-2 mr-4 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 sm:flex">
+            <ShieldCheck className="size-4" /> Secure workspace
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-6xl gap-6 px-5 py-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_310px] lg:py-10 xl:px-12">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-3">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-[#F59E0B] text-white shadow-sm shadow-indigo-200">
+                <UserRound className="size-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold">
+                  {step === 1
+                    ? "Create your login identity"
+                    : step === 2
+                      ? "Verify your email address"
+                      : "Your login details are ready"}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  {step === 1
+                    ? "Choose the details you will use to access your workspace."
+                    : step === 2
+                      ? "Enter the code we sent to confirm your login identity."
+                      : "Your AV Thomas & Associates access details have been prepared."}
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="mt-8 flex items-center gap-2"
+              aria-label="Profile setup progress"
+            >
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className={`flex items-center gap-2 text-xs font-semibold ${step === 1 ? "text-[#00A896]" : step > 1 ? "text-emerald-700" : "text-slate-400"}`}
+              >
+                <span
+                  className={`flex size-7 items-center justify-center rounded-full ${step === 1 ? "bg-[#A01A7D] text-white" : "bg-emerald-500 text-white"}`}
+                >
+                  {step > 1 ? <Check className="size-4" /> : "1"}
+                </span>
+                Username
+              </button>
+              <span className="h-px w-8 bg-slate-200 sm:w-16" />
+              <button
+                type="button"
+                onClick={() => step >= 2 && setStep(2)}
+                disabled={step < 2}
+                className={`flex items-center gap-2 text-xs font-semibold ${step === 2 ? "text-[#00A896]" : step > 2 ? "text-emerald-700" : "text-slate-400"}`}
+              >
+                <span
+                  className={`flex size-7 items-center justify-center rounded-full ${step === 2 ? "bg-[#A01A7D] text-white" : step > 2 ? "bg-emerald-500 text-white" : "border border-slate-200 bg-white"}`}
+                >
+                  {step > 2 ? <Check className="size-4" /> : "2"}
+                </span>
+                Verify email
+              </button>
+              <span className="h-px w-8 bg-slate-200 sm:w-16" />
+              <button
+                type="button"
+                onClick={() => step === 3 && setStep(3)}
+                disabled={step < 3}
+                className={`flex items-center gap-2 text-xs font-semibold ${step === 3 ? "text-[#00A896]" : "text-slate-400"}`}
+              >
+                <span
+                  className={`flex size-7 items-center justify-center rounded-full ${step === 3 ? "bg-[#A01A7D] text-white" : "border border-slate-200 bg-white"}`}
+                >
+                  3
+                </span>
+                Finish
+              </button>
+            </div>
+
+            <form
+              className="mt-9 space-y-5"
+              onSubmit={(event) => event.preventDefault()}
+            >
+              {step === 1 && (
+                <>
+                  <div>
+                    <label
+                      htmlFor="username"
+                      className="text-sm font-semibold text-slate-800"
+                    >
+                      Choose a username
+                    </label>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      This will be used as your employee ID when you log in.
+                    </p>
+                    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
+                      <UserRound className="size-4 text-slate-400" />
+                      <input
+                        id="username"
+                        value={username}
+                        onChange={(event) => {
+                          setUsername(event.target.value);
+                          if (error) setError("");
+                        }}
+                        className="w-full bg-transparent px-3 py-3 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="email"
+                      className="text-sm font-semibold text-slate-800"
+                    >
+                      Email address
+                    </label>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      We will send your verification code here.
+                    </p>
+                    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
+                      <Mail className="size-4 text-slate-400" />
+                      <input
+                        id="email"
+                        type="email"
+                        value={email}
+                        onChange={(event) => {
+                          setEmail(event.target.value);
+                          if (error) setError("");
+                        }}
+                        className="w-full bg-transparent px-3 py-3 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStartVerification}
+                    disabled={isSendingCode}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-[#A01A7D] disabled:opacity-60"
+                  >
+                    {isSendingCode ? "Sending code..." : "Continue to verification"}
+                    {!isSendingCode && <ArrowRight className="size-4" />}
+                  </button>
+                </>
+              )}
+
+              {step === 2 && (
+                <>
+                  <div>
+                    <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-[#F59E0B] p-4">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-[#A01A7D] shadow-sm">
+                        <Mail className="size-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
+                          Code sent to
+                        </p>
+                        <p className="mt-1 text-sm font-medium text-white">
+                          {email}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="verification-code"
+                      className="text-sm font-semibold text-slate-800"
+                    >
+                      Enter verification code
+                    </label>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Use the six-digit code from your email. The code expires
+                      in 10 minutes.
+                    </p>
+                    <input
+                      id="verification-code"
+                      inputMode="numeric"
+                      maxLength="6"
+                      placeholder="000000"
+                      value={verificationCode}
+                      onChange={(event) => {
+                        setVerificationCode(event.target.value.replace(/\D/g, ""));
+                        setError("");
+                      }}
+                      className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-2xl font-semibold tracking-[0.5em] text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-[#00A896] focus:bg-white focus:ring-4 focus:ring-indigo-50"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleResendCode}
+                      disabled={isSendingCode}
+                      className="mt-3 text-xs font-semibold text-[#A01A7D] hover:text-[#00A896] disabled:opacity-60"
+                    >
+                      {isSendingCode ? "Resending..." : "Didn't receive a code? Resend email"}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                    >
+                      <ChevronLeft className="size-4" /> Back to details
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleVerify}
+                      disabled={isVerifying || verificationCode.length !== 6}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#A01A7D] focus:outline-none focus:ring-4 focus:ring-[#00A896] disabled:opacity-60"
+                    >
+                      {isVerifying ? "Verifying..." : "Verify email"}
+                      {!isVerifying && <ArrowRight className="size-4" />}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {step === 3 && (
+                <div className="space-y-5">
+                  <div className="flex flex-col items-center rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-8 text-center">
+                    <div className="flex size-14 items-center justify-center rounded-full bg-emerald-500 text-white">
+                      <Check className="size-7" />
+                    </div>
+                    <h3 className="mt-4 text-base font-semibold text-slate-900">
+                      Email verified successfully
+                    </h3>
+                    <p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">
+                      Your access key has been generated and emailed to {email}.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-5">
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                    >
+                      <ChevronLeft className="size-4" /> Back to verification
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onComplete?.({
+                        profile: {
+                          employeeID: username.trim(),
+                          email: email.trim().toLowerCase(),
+                          personalAccessKey,
+                          emailVerified: true,
+                          name: username.trim(),
+                        },
+                      })}
+                      className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-[#A01A7D] focus:outline-none focus:ring-4 focus:ring-[#00A896]"
+                    >
+                      Finish setup <Check className="size-4 text-[#00A896]" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+            {error && (
+              <p role="alert" className="mt-4 text-sm font-medium text-red-600">
+                {error}
+              </p>
+            )}
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="mt-5 text-xs font-semibold text-slate-500 hover:text-slate-800"
+              >
+                Cancel profile setup
+              </button>
+            )}
+          </div>
+        </section>
+
+        <aside className="space-y-4">
+          <section className="rounded-2xl bg-slate-900 p-6 text-white shadow-sm">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F59E0B]">
+                  Login details
+                </p>
+                <h2 className="mt-2 text-lg font-semibold">
+                  AV Thomas &amp; Associates
+                </h2>
+              </div>
+              <div className="flex size-9 items-center justify-center rounded-lg bg-white/10">
+                <KeyRound className="size-4 text-indigo-200" />
+              </div>
+            </div>
+            <div className="mt-7 space-y-4 border-t border-white/10 pt-5">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
+                  Username
+                </p>
+                <p className="mt-1 text-sm font-medium text-white">
+                  {username || "Your employee ID"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
+                  Access key delivery
+                </p>
+                <p className="mt-1 text-sm font-medium text-white">
+                  {personalAccessKey || email || "Generated after verification"}
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex items-start gap-2 rounded-lg bg-white/10 p-3 text-xs leading-5 text-slate-300">
+              <Mail className="mt-0.5 size-4 shrink-0 text-[#A01A7D]" />
+              Your employee ID and access key have been emailed to your inbox.
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <Check className="size-4 text-[#00A896]" /> Setup checklist
+            </div>
+            <ul className="mt-4 space-y-3 text-xs text-slate-500">
+              <li className="flex items-center gap-3">
+                <span className={`size-2 rounded-full ${step >= 1 ? "bg-[#A01A7D]" : "bg-slate-200"}`} /> Create a
+                unique username
+              </li>
+              <li className="flex items-center gap-3">
+                <span className={`size-2 rounded-full ${step >= 2 ? "bg-[#A01A7D]" : "bg-slate-200"}`} /> Verify
+                your email address
+              </li>
+              <li className="flex items-center gap-3">
+                <span className={`size-2 rounded-full ${step >= 3 ? "bg-[#A01A7D]" : "bg-slate-200"}`} /> Receive
+                your access key
+              </li>
+            </ul>
+          </section>
+        </aside>
+      </main>
+    </div>
+  );
+}
+
+export default Profile;

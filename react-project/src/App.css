@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+
+/* Brand Tri-Color */
+
+--avt-primary: #00A896;
+
+--avt-secondary: #A01A7D;
+
+--avt-accent: #F59E0B;
+
+/* Tonal Surfaces */
+
+--avt-primary-light: #E6F7F5;
+
+--avt-secondary-light: #FBF0F8;
+
+--avt-accent-light: #FEF3C7;
+
+/* Neutrals */
+
+--avt-bg-surface: #F8FAFC;
+
+--avt-text-main: #0F172A;
+
+--avt-text-muted: #64748B;
+
+}
