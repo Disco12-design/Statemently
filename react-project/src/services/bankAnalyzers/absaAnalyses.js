@@ -1,153 +1,65 @@
-
-
 const DATE_REGEX = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
-
-const DATE_AT_START_REGEX =
-  /^(\d{1,2}\/\d{1,2}\/\d{4})\s+(.+)$/;
-
-const AMOUNT_REGEX =
-  /-?\d{1,3}(?:\s\d{3})*(?:\.\d{2})-?/g;
-
-const TRAILING_AMOUNT_REGEX =
-  /(-?\d{1,3}(?:\s\d{3})*(?:\.\d{2})-?)$/;
-
-
-// =========================================================
-// MAIN FUNCTION
-// =========================================================
+const DATE_AT_START_REGEX = /^(\d{1,2}\/\d{1,2}\/\d{4})\s+(.+)$/;
+const AMOUNT_REGEX = /-?\d{1,3}(?:\s\d{3})*(?:\.\d{2})-?/g;
+const TRAILING_AMOUNT_REGEX = /(-?\d{1,3}(?:\s\d{3})*(?:\.\d{2})-?)$/;
 
 export function analyzeAbsa(text) {
-  if (!text || typeof text !== "string") {
-    return [];
-  }
+  if (!text || typeof text !== "string") return [];
 
-  const cleanedText = cleanAbsaText(text);
-
-  const lines = cleanedText
+  const lines = cleanAbsaText(text)
     .split("\n")
-    .map(line => line.trim())
+    .map(l => l.trim())
     .filter(Boolean);
 
   const transactions = [];
-
-  let currentTransaction = null;
+  let current = null;
   let previousBalance = null;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    // -----------------------------------------------------
-    // Skip known Absa headers / footer content
-    // -----------------------------------------------------
-
-    if (isAbsaNoise(line)) {
-      continue;
-    }
-
-    // -----------------------------------------------------
-    // Detect transaction starting with a date
-    // -----------------------------------------------------
+  for (const line of lines) {
+    if (isAbsaNoise(line)) continue;
 
     const dateMatch = line.match(DATE_AT_START_REGEX);
-
     if (dateMatch) {
-      // Save previous transaction first
-      if (currentTransaction) {
-        const finalized = finalizeTransaction(
-          currentTransaction,
-          previousBalance
-        );
-
+      if (current) {
+        const finalized = finalizeTransaction(current, previousBalance);
         if (finalized) {
           transactions.push(finalized);
-
-          if (finalized.balance !== null) {
-            previousBalance = finalized.balance;
-          }
+          if (finalized.balance !== null) previousBalance = finalized.balance;
         }
       }
 
-      const date = dateMatch[1];
-      const remainder = dateMatch[2].trim();
+      const [_, date, remainder] = dateMatch;
+      const parsed = extractAmountsFromTransactionLine(remainder.trim());
 
-      currentTransaction = {
+      current = {
         date,
-        descriptionParts: [],
-        amount: null,
-        explicitDebit: false,
-        explicitCredit: false,
-        balance: null,
+        descriptionParts: parsed.description ? [parsed.description] : [],
+        amount: parsed.amount,
+        explicitDebit: parsed.explicitDebit,
+        explicitCredit: parsed.explicitCredit,
+        balance: parsed.balance,
         rawLines: [line],
       };
-
-      // ---------------------------------------------------
-      // Extract transaction information from same line
-      // ---------------------------------------------------
-
-      const parsed = extractAmountsFromTransactionLine(remainder);
-
-      currentTransaction.amount = parsed.amount;
-      currentTransaction.balance = parsed.balance;
-
-      if (parsed.description) {
-        currentTransaction.descriptionParts.push(
-          parsed.description
-        );
-      }
-
-      if (parsed.explicitDebit) {
-        currentTransaction.explicitDebit = true;
-      }
-
-      if (parsed.explicitCredit) {
-        currentTransaction.explicitCredit = true;
-      }
-
       continue;
     }
 
-    // -----------------------------------------------------
-    // Continuation line
-    // -----------------------------------------------------
-
-    if (currentTransaction) {
-      currentTransaction.rawLines.push(line);
-
-      processContinuationLine(
-        currentTransaction,
-        line
-      );
+    if (current) {
+      current.rawLines.push(line);
+      processContinuationLine(current, line);
     }
   }
 
-  // -------------------------------------------------------
-  // Final transaction
-  // -------------------------------------------------------
-
-  if (currentTransaction) {
-    const finalized = finalizeTransaction(
-      currentTransaction,
-      previousBalance
-    );
-
-    if (finalized) {
-      transactions.push(finalized);
-    }
+  if (current) {
+    const finalized = finalizeTransaction(current, previousBalance);
+    if (finalized) transactions.push(finalized);
   }
 
-  // -------------------------------------------------------
-  // Remove duplicates and invalid transactions
-  // -------------------------------------------------------
-
-  return removeDuplicateTransactions(
-    transactions
-  );
+  return removeDuplicateTransactions(transactions);
 }
 
-
-// =========================================================
-// CLEAN PDF TEXT
-// =========================================================
+// -------------------------
+// Helpers: cleaning & noise
+// -------------------------
 
 function cleanAbsaText(text) {
   return text
@@ -158,124 +70,65 @@ function cleanAbsaText(text) {
     .trim();
 }
 
-
-// =========================================================
-// ABSA NOISE DETECTION
-// =========================================================
-
 function isAbsaNoise(line) {
-  const normalized = line
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  const n = line.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!n) return true;
 
-  if (!normalized) {
-    return true;
-  }
-
-  const noisePatterns = [
+  const patterns = [
     /^--- page \d+ ---$/i,
-
     /^estamp$/i,
-
     /^general enquiries$/i,
-
     /^08600 08600$/i,
-
     /^return address:/i,
-
     /^absa bank ltd$/i,
-
     /^private bag/i,
-
     /^cheque account number:/i,
-
     /^your transactions$/i,
-
     /^your transactions \(continued\)$/i,
-
     /^date transaction description/i,
-
     /^charge debit amount credit amount balance$/i,
-
     /^account summary:/i,
-
     /^balance brought forward/i,
-
     /^deposits/i,
-
     /^sundry credits/i,
-
     /^cash, cheque and atm withdrawals/i,
-
     /^sundry debits/i,
-
     /^charges/i,
-
     /^overdraft limit/i,
-
     /^account type:/i,
-
     /^issued on:/i,
-
     /^statement no:/i,
-
     /^client vat reg no:/i,
-
     /^our privacy notice/i,
-
     /^page \d+ of \d+/i,
-
     /^authorised financial services provider/i,
-
     /^registered credit provider/i,
-
     /^registration number/i,
-
     /^vat registration number/i,
-
     /^csp\d+/i,
-
     /^your pricing plan/i,
-
     /^credit interest rate/i,
-
     /^debit interest rate/i,
-
     /^excess interest rate/i,
-
     /^\* = vat/i,
-
     /^card no\./i,
-
     /^\(effective/i,
-
     /^account number:/i,
-
     /^malelane$/i,
-
     /^nelspruit$/i,
-
     /^1200$/i,
-
     /^1320$/i,
-
     /^000 \d+/i,
-
     /^008\d+$/i,
-
     /^\d{8,}$/i,
   ];
 
-  return noisePatterns.some(
-    pattern => pattern.test(normalized)
-  );
+  return patterns.some(p => p.test(n));
 }
 
-
-// =========================================================
-// EXTRACT AMOUNTS FROM TRANSACTION LINE
-// =========================================================
+// -------------------------
+// Amount extraction
+// -------------------------
 
 function extractAmountsFromTransactionLine(line) {
   const result = {
@@ -286,357 +139,133 @@ function extractAmountsFromTransactionLine(line) {
     explicitCredit: false,
   };
 
-  if (!line) {
-    return result;
-  }
+  if (!line) return result;
 
-  // -------------------------------------------------------
-  // Explicit debit amount ending with "-"
-  //
-  // Example:
-  // Lotto Purchase (010825) 600.00-
-  // -------------------------------------------------------
-
-  const explicitDebitMatch =
-    line.match(/(\d{1,3}(?:\s\d{3})*\.\d{2})-\s*$/);
-
+  // Explicit debit ending with "-"
+  const explicitDebitMatch = line.match(/(\d{1,3}(?:\s\d{3})*\.\d{2})-\s*$/);
   if (explicitDebitMatch) {
-    result.amount = parseAbsaAmount(
-      explicitDebitMatch[1]
-    );
-
+    result.amount = parseAbsaAmount(explicitDebitMatch[1]);
     result.explicitDebit = true;
-
-    result.description = line
-      .replace(explicitDebitMatch[0], "")
-      .trim();
-
+    result.description = line.replace(explicitDebitMatch[0], "").trim();
     return result;
   }
-
-  // -------------------------------------------------------
-  // Find all amounts
-  // -------------------------------------------------------
 
   const amounts = [...line.matchAll(AMOUNT_REGEX)];
+  if (!amounts.length) return result;
 
-  if (amounts.length === 0) {
-    return result;
-  }
-
-  // Usually the final number is the balance.
-  // The number before it is the transaction amount.
   if (amounts.length >= 2) {
-    const balanceMatch =
-      amounts[amounts.length - 1];
+    const balanceMatch = amounts[amounts.length - 1];
+    const amountMatch = amounts[amounts.length - 2];
 
-    const amountMatch =
-      amounts[amounts.length - 2];
-
-    result.amount = parseAbsaAmount(
-      amountMatch[0]
-    );
-
-    result.balance = parseAbsaAmount(
-      balanceMatch[0]
-    );
-
-    const balanceStart =
-      balanceMatch.index;
-
-    const amountStart =
-      amountMatch.index;
-
-    result.description = line
-      .slice(0, amountStart)
-      .trim();
-
+    result.amount = parseAbsaAmount(amountMatch[0]);
+    result.balance = parseAbsaAmount(balanceMatch[0]);
+    result.description = line.slice(0, amountMatch.index).trim();
     return result;
   }
 
-  // -------------------------------------------------------
-  // Only one amount
-  //
-  // This can be:
-  // - a charge
-  // - an explicit transaction amount
-  // - a continuation line
-  // -------------------------------------------------------
+  const [onlyAmount] = amounts;
+  const amountValue = parseAbsaAmount(onlyAmount[0]);
+  const before = line.slice(0, onlyAmount.index).trim();
+  const after = line.slice(onlyAmount.index + onlyAmount[0].length).trim();
 
-  const onlyAmount = amounts[0];
-
-  const amountValue =
-    parseAbsaAmount(onlyAmount[0]);
-
-  const beforeAmount =
-    line.slice(0, onlyAmount.index).trim();
-
-  const afterAmount =
-    line
-      .slice(
-        onlyAmount.index + onlyAmount[0].length
-      )
-      .trim();
-
-  // If text follows the amount, this is probably
-  // not a simple transaction balance.
-  if (afterAmount) {
-    result.description =
-      `${beforeAmount} ${afterAmount}`.trim();
-
-    result.amount = amountValue;
-
-    return result;
+  if (after) {
+    result.description = `${before} ${after}`.trim();
+  } else {
+    result.description = before;
   }
 
-  result.description = beforeAmount;
   result.amount = amountValue;
-
   return result;
 }
 
+// -------------------------
+// Continuation lines
+// -------------------------
 
-// =========================================================
-// CONTINUATION LINE PROCESSOR
-// =========================================================
+function processContinuationLine(transaction, line) {
+  if (!line || isAbsaNoise(line)) return;
 
-function processContinuationLine(
-  transaction,
-  line
-) {
-  if (!line) {
-    return;
-  }
-
-  // -------------------------------------------------------
-  // Ignore known non-description lines
-  // -------------------------------------------------------
-
-  if (isAbsaNoise(line)) {
-    return;
-  }
-
-  // -------------------------------------------------------
   // Explicit debit line
-  //
-  // Example:
-  // Imdte Digital Pmt (280725) 3500.00-
-  // -------------------------------------------------------
-
-  const debitMatch =
-    line.match(
-      /^(.+?)\s+(\d{1,3}(?:\s\d{3})*\.\d{2})-\s*$/
-    );
-
+  const debitMatch = line.match(/^(.+?)\s+(\d{1,3}(?:\s\d{3})*\.\d{2})-\s*$/);
   if (debitMatch) {
-    const description = debitMatch[1].trim();
-
-    const amount = parseAbsaAmount(
-      debitMatch[2]
-    );
-
-    if (description) {
-      transaction.descriptionParts.push(
-        description
-      );
-    }
-
-    transaction.amount =
-      transaction.amount ?? amount;
-
+    const [_, desc, amt] = debitMatch;
+    if (desc.trim()) transaction.descriptionParts.push(desc.trim());
+    transaction.amount ??= parseAbsaAmount(amt);
     transaction.explicitDebit = true;
-
     return;
   }
 
-  // -------------------------------------------------------
-  // Ignore effective date lines
-  // -------------------------------------------------------
+  // Ignore effective date & card-only lines
+  if (/^\(Effective\s+\d{1,2}\/\d{1,2}\/\d{4}\)$/i.test(line)) return;
+  if (/^Card No\.\s+\d+$/i.test(line)) return;
 
-  if (/^\(Effective\s+\d{1,2}\/\d{1,2}\/\d{4}\)$/i.test(line)) {
-    return;
-  }
-
-  // -------------------------------------------------------
-  // Ignore card number by itself
-  // -------------------------------------------------------
-
-  if (/^Card No\.\s+\d+$/i.test(line)) {
-    return;
-  }
-
-  // -------------------------------------------------------
-  // If line contains an amount
-  // -------------------------------------------------------
-
-  const amountMatch =
-    line.match(
-      /(\d{1,3}(?:\s\d{3})*\.\d{2})/
-    );
-
+  const amountMatch = line.match(/(\d{1,3}(?:\s\d{3})*\.\d{2})/);
   if (amountMatch) {
-    const amount =
-      parseAbsaAmount(amountMatch[1]);
-
-    const description =
-      line
-        .replace(amountMatch[1], "")
-        .trim();
-
-    if (description) {
-      transaction.descriptionParts.push(
-        description
-      );
-    }
-
-    if (transaction.amount === null) {
-      transaction.amount = amount;
-    }
-
+    const amount = parseAbsaAmount(amountMatch[1]);
+    const desc = line.replace(amountMatch[1], "").trim();
+    if (desc) transaction.descriptionParts.push(desc);
+    if (transaction.amount === null) transaction.amount = amount;
     return;
   }
 
-  // -------------------------------------------------------
-  // Normal continuation description
-  // -------------------------------------------------------
-
-  transaction.descriptionParts.push(
-    line
-  );
+  transaction.descriptionParts.push(line);
 }
 
+// -------------------------
+// Finalize transaction
+// -------------------------
 
-// =========================================================
-// FINALIZE TRANSACTION
-// =========================================================
+function finalizeTransaction(transaction, previousBalance) {
+  if (!transaction) return null;
 
-function finalizeTransaction(
-  transaction,
-  previousBalance
-) {
-  if (!transaction) {
-    return null;
-  }
+  const description = cleanDescription(transaction.descriptionParts.join(" "));
+  if (!description || isNonTransactionDescription(description)) return null;
 
-  const description =
-    cleanDescription(
-      transaction.descriptionParts.join(" ")
-    );
-
-  if (!description) {
-    return null;
-  }
-
-  // -------------------------------------------------------
-  // Skip non-transaction entries
-  // -------------------------------------------------------
-
-  if (isNonTransactionDescription(description)) {
-    return null;
-  }
-
-  const balance =
-    transaction.balance !== null
-      ? transaction.balance
-      : null;
-
-  let amount =
-    transaction.amount !== null
-      ? transaction.amount
-      : null;
-
-  // -------------------------------------------------------
-  // Determine debit / credit
-  // -------------------------------------------------------
+  const balance = transaction.balance !== null ? transaction.balance : null;
+  let amount = transaction.amount !== null ? transaction.amount : null;
 
   let debit = 0;
   let credit = 0;
 
-  if (
-    transaction.explicitDebit &&
-    amount !== null
-  ) {
+  if (transaction.explicitDebit && amount !== null) {
     debit = amount;
-  } else if (
-    transaction.explicitCredit &&
-    amount !== null
-  ) {
+  } else if (transaction.explicitCredit && amount !== null) {
     credit = amount;
-  } else if (
-    previousBalance !== null &&
-    balance !== null &&
-    amount !== null
-  ) {
-    const difference =
-      roundMoney(balance - previousBalance);
+  } else if (previousBalance !== null && balance !== null && amount !== null) {
+    const diff = roundMoney(balance - previousBalance);
 
-    // Credit
-    if (
-      Math.abs(difference - amount) < 0.01
-    ) {
+    if (Math.abs(diff - amount) < 0.01) {
       credit = amount;
-    }
-
-    // Debit
-    else if (
-      Math.abs(Math.abs(difference) - amount) <
-      0.01
-    ) {
+    } else if (Math.abs(Math.abs(diff) - amount) < 0.01) {
       debit = amount;
-    }
-
-    // Fallback based on balance movement
-    else if (difference > 0) {
+    } else if (diff > 0) {
       credit = amount;
-    } else if (difference < 0) {
+    } else if (diff < 0) {
       debit = amount;
     }
   } else {
-    // -----------------------------------------------------
-    // No previous balance available
-    // Use description-based classification
-    // -----------------------------------------------------
-
-    if (
-      isLikelyCredit(description)
-    ) {
+    if (isLikelyCredit(description)) {
       credit = amount ?? 0;
     } else {
       debit = amount ?? 0;
     }
   }
 
-  const type =
-    debit > 0
-      ? "Debit"
-      : credit > 0
-        ? "Credit"
-        : "Unknown";
+  const type = debit > 0 ? "Debit" : credit > 0 ? "Credit" : "Unknown";
 
   return {
-    date: normalizeAbsaDate(
-      transaction.date
-    ),
-
+    date: normalizeAbsaDate(transaction.date),
     description,
-
     debit: roundMoney(debit),
-
     credit: roundMoney(credit),
-
-    balance:
-      balance !== null
-        ? roundMoney(balance)
-        : null,
-
+    balance: balance !== null ? roundMoney(balance) : null,
     type,
   };
 }
 
-
-// =========================================================
-// DESCRIPTION CLEANING
-// =========================================================
+// -------------------------
+// Description helpers
+// -------------------------
 
 function cleanDescription(description) {
   return description
@@ -647,17 +276,8 @@ function cleanDescription(description) {
     .trim();
 }
 
-
-// =========================================================
-// NON TRANSACTION DESCRIPTIONS
-// =========================================================
-
-function isNonTransactionDescription(
-  description
-) {
-  const normalized =
-    description.toLowerCase();
-
+function isNonTransactionDescription(description) {
+  const n = description.toLowerCase();
   const ignored = [
     "bal brought forward",
     "balance brought forward",
@@ -666,23 +286,12 @@ function isNonTransactionDescription(
     "transaction description",
     "date transaction description",
   ];
-
-  return ignored.some(
-    value =>
-      normalized === value
-  );
+  return ignored.some(v => n === v);
 }
 
-
-// =========================================================
-// CREDIT CLASSIFICATION
-// =========================================================
-
 function isLikelyCredit(description) {
-  const text =
-    description.toLowerCase();
-
-  const creditKeywords = [
+  const text = description.toLowerCase();
+  const keywords = [
     "winnings",
     "credit",
     "deposit",
@@ -698,60 +307,21 @@ function isLikelyCredit(description) {
     "refund",
     "interest rebate",
   ];
-
-  return creditKeywords.some(
-    keyword =>
-      text.includes(keyword)
-  );
+  return keywords.some(k => text.includes(k));
 }
 
+// -------------------------
+// Classification
+// -------------------------
 
-// =========================================================
-// TRANSACTION CLASSIFICATION
-// =========================================================
+function classifyAbsaTransaction(description, debit, credit) {
+  const text = description.toLowerCase();
 
-function classifyAbsaTransaction(
-  description,
-  debit,
-  credit
-) {
-  const text =
-    description.toLowerCase();
-
-  // -------------------------------------------------------
-  // Income
-  // -------------------------------------------------------
-
-  if (
-    credit > 0 &&
-    (
-      text.includes("salary") ||
-      text.includes("beacon payment") ||
-      text.includes("payment aug")
-    )
-  ) {
+  if (credit > 0 && (text.includes("salary") || text.includes("beacon payment") || text.includes("payment aug"))) {
     return "Income";
   }
-
-  // -------------------------------------------------------
-  // Lotto
-  // -------------------------------------------------------
-
-  if (
-    text.includes("lotto winnings")
-  ) {
-    return "Lotto Winnings";
-  }
-
-  if (
-    text.includes("lotto purchase")
-  ) {
-    return "Lotto";
-  }
-
-  // -------------------------------------------------------
-  // Bank Charges
-  // -------------------------------------------------------
+  if (text.includes("lotto winnings")) return "Lotto Winnings";
+  if (text.includes("lotto purchase")) return "Lotto";
 
   if (
     text.includes("transaction fee") ||
@@ -762,41 +332,11 @@ function classifyAbsaTransaction(
     return "Bank Charges";
   }
 
-  // -------------------------------------------------------
-  // ATM / Cash
-  // -------------------------------------------------------
+  if (text.includes("atm withdrawal")) return "Cash Withdrawal";
+  if (text.includes("cash acceptor dep")) return "Cash Deposit";
 
-  if (
-    text.includes("atm withdrawal")
-  ) {
-    return "Cash Withdrawal";
-  }
-
-  if (
-    text.includes("cash acceptor dep")
-  ) {
-    return "Cash Deposit";
-  }
-
-  // -------------------------------------------------------
-  // PayShap
-  // -------------------------------------------------------
-
-  if (
-    text.includes("payshap ext debit")
-  ) {
-    return "PayShap";
-  }
-
-  if (
-    text.includes("payshap ext credit")
-  ) {
-    return "PayShap Income";
-  }
-
-  // -------------------------------------------------------
-  // Transfers
-  // -------------------------------------------------------
+  if (text.includes("payshap ext debit")) return "PayShap";
+  if (text.includes("payshap ext credit")) return "PayShap Income";
 
   if (
     text.includes("digital transf") ||
@@ -804,288 +344,87 @@ function classifyAbsaTransaction(
     text.includes("immediate trf") ||
     text.includes("transfer from")
   ) {
-    if (credit > 0) {
-      return "Transfer Income";
-    }
-
-    return "Transfer";
+    return credit > 0 ? "Transfer Income" : "Transfer";
   }
 
-  // -------------------------------------------------------
-  // Loans
-  // -------------------------------------------------------
+  if (text.includes("loan") || text.includes("rcs loan")) return "Loan Payment";
+  if (text.includes("outsurance") || text.includes("sbd life")) return "Insurance";
+  if (text.includes("cartrack")) return "Vehicle";
+  if (text.includes("m-choice")) return "Entertainment";
+  if (text.includes("airtime")) return "Airtime";
+  if (text.includes("prepaid") && text.includes("electricity")) return "Electricity";
 
-  if (
-    text.includes("loan") ||
-    text.includes("rcs loan")
-  ) {
-    return "Loan Payment";
-  }
-
-  // -------------------------------------------------------
-  // Insurance
-  // -------------------------------------------------------
-
-  if (
-    text.includes("outsurance") ||
-    text.includes("sbd life")
-  ) {
-    return "Insurance";
-  }
-
-  // -------------------------------------------------------
-  // Vehicle / Tracking
-  // -------------------------------------------------------
-
-  if (
-    text.includes("cartrack")
-  ) {
-    return "Vehicle";
-  }
-
-  // -------------------------------------------------------
-  // Entertainment / Subscription
-  // -------------------------------------------------------
-
-  if (
-    text.includes("m-choice")
-  ) {
-    return "Entertainment";
-  }
-
-  // -------------------------------------------------------
-  // Airtime
-  // -------------------------------------------------------
-
-  if (
-    text.includes("airtime")
-  ) {
-    return "Airtime";
-  }
-
-  // -------------------------------------------------------
-  // Electricity
-  // -------------------------------------------------------
-
-  if (
-    text.includes("prepaid") &&
-    text.includes("electricity")
-  ) {
-    return "Electricity";
-  }
-
-  // -------------------------------------------------------
-  // Groceries
-  // -------------------------------------------------------
-
-  if (
-    text.includes("superspar") ||
-    text.includes("shoprite") ||
-    text.includes("woolworth")
-  ) {
+  if (text.includes("superspar") || text.includes("shoprite") || text.includes("woolworth")) {
     return "Groceries";
   }
 
-  // -------------------------------------------------------
-  // Fuel
-  // -------------------------------------------------------
-
-  if (
-    text.includes("engen") ||
-    text.includes("shell") ||
-    text.includes("bp ") ||
-    text.includes("petrol")
-  ) {
+  if (text.includes("engen") || text.includes("shell") || text.includes("bp ") || text.includes("petrol")) {
     return "Fuel";
   }
 
-  // -------------------------------------------------------
-  // Building / Hardware
-  // -------------------------------------------------------
+  if (text.includes("buco")) return "Hardware";
+  if (text.includes("wimpy") || text.includes("restaurant") || text.includes("dlish")) return "Food";
+  if (text.includes("liquorshop")) return "Liquor";
+  if (text.includes("pos purchase")) return "Card Purchase";
 
-  if (
-    text.includes("buco")
-  ) {
-    return "Hardware";
-  }
-
-  // -------------------------------------------------------
-  // Food
-  // -------------------------------------------------------
-
-  if (
-    text.includes("wimpy") ||
-    text.includes("restaurant") ||
-    text.includes("dlish")
-  ) {
-    return "Food";
-  }
-
-  // -------------------------------------------------------
-  // Liquor
-  // -------------------------------------------------------
-
-  if (
-    text.includes("liquorshop")
-  ) {
-    return "Liquor";
-  }
-
-  // -------------------------------------------------------
-  // Generic POS
-  // -------------------------------------------------------
-
-  if (
-    text.includes("pos purchase")
-  ) {
-    return "Card Purchase";
-  }
-
-  // -------------------------------------------------------
-  // Credit
-  // -------------------------------------------------------
-
-  if (
-    credit > 0
-  ) {
-    return "Income";
-  }
-
-  // -------------------------------------------------------
-  // Generic debit
-  // -------------------------------------------------------
-
-  if (
-    debit > 0
-  ) {
-    return "Expense";
-  }
+  if (credit > 0) return "Income";
+  if (debit > 0) return "Expense";
 
   return "Unknown";
 }
 
-
-// =========================================================
-// AMOUNT CONVERSION
-// =========================================================
+// -------------------------
+// Parsing & formatting
+// -------------------------
 
 function parseAbsaAmount(value) {
-  if (
-    value === null ||
-    value === undefined
-  ) {
-    return null;
-  }
+  if (value == null) return null;
 
-  let cleaned =
-    String(value)
-      .replace(/\s/g, "")
-      .replace(/,/g, "")
-      .trim();
-
+  let cleaned = String(value).replace(/\s/g, "").replace(/,/g, "").trim();
   let negative = false;
 
   if (cleaned.endsWith("-")) {
     negative = true;
-    cleaned =
-      cleaned.slice(0, -1);
+    cleaned = cleaned.slice(0, -1);
   }
 
-  const number =
-    parseFloat(cleaned);
-
-  if (Number.isNaN(number)) {
-    return null;
-  }
-
-  return negative
-    ? -number
-    : number;
+  const number = parseFloat(cleaned);
+  return Number.isNaN(number) ? null : negative ? -number : number;
 }
-
-
-// =========================================================
-// DATE NORMALIZATION
-// =========================================================
 
 function normalizeAbsaDate(date) {
-  if (!date) {
-    return "";
-  }
-
-  const parts =
-    date.split("/");
-
-  if (parts.length !== 3) {
-    return date;
-  }
-
-  const day =
-    parts[0].padStart(2, "0");
-
-  const month =
-    parts[1].padStart(2, "0");
-
-  const year =
-    parts[2];
-
-  return `${day}/${month}/${year}`;
+  if (!date) return "";
+  const [d, m, y] = date.split("/");
+  if (!d || !m || !y) return date;
+  return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
 }
-
 
 function roundMoney(value) {
-  if (
-    value === null ||
-    value === undefined ||
-    Number.isNaN(Number(value))
-  ) {
-    return 0;
-  }
-
-  return Math.round(
-    (Number(value) + Number.EPSILON) *
-      100
-  ) / 100;
+  if (value == null || Number.isNaN(Number(value))) return 0;
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
 
-
-function removeDuplicateTransactions(
-  transactions
-) {
+function removeDuplicateTransactions(transactions) {
   const seen = new Set();
+  return transactions.filter(t => {
+    const key = [
+      t.date,
+      t.description,
+      t.debit.toFixed(2),
+      t.credit.toFixed(2),
+      t.balance !== null ? t.balance.toFixed(2) : "",
+    ].join("|");
 
-  return transactions.filter(
-    transaction => {
-      const key = [
-        transaction.date,
-        transaction.description,
-        transaction.debit.toFixed(2),
-        transaction.credit.toFixed(2),
-        transaction.balance !== null
-          ? transaction.balance.toFixed(2)
-          : "",
-      ].join("|");
-
-      if (seen.has(key)) {
-        return false;
-      }
-
-      seen.add(key);
-
-      return true;
-    }
-  );
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
-
 
 export function isAbsaStatement(text) {
-  if (!text || typeof text !== "string") {
-    return false;
-  }
+  if (!text || typeof text !== "string") return false;
 
-  const normalized =
-    text.toLowerCase();
-
+  const n = text.toLowerCase();
   const indicators = [
     "absa bank limited",
     "absa bank ltd",
@@ -1095,14 +434,7 @@ export function isAbsaStatement(text) {
     "absa current account",
   ];
 
-  const matches =
-    indicators.filter(
-      indicator =>
-        normalized.includes(indicator)
-    );
-
-  return matches.length >= 2;
+  return indicators.filter(i => n.includes(i)).length >= 2;
 }
-
 
 export default analyzeAbsa;
