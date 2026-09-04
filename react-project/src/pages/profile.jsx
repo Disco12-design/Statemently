@@ -32,7 +32,9 @@ function Profile({ onComplete, onCancel }) {
   const [error, setError] = useState("");
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [credentialsSent, setCredentialsSent] = useState(false);
   // SECURITY FIX: personalAccessKey removed from state (never store access key on client)
+  // credentialsSent: tracks if credentials email was successfully sent (not just entered)
 
   // Returning, already-logged-in user — show a simple details card only.
   if (session?.user) {
@@ -176,12 +178,15 @@ function Profile({ onComplete, onCancel }) {
 
       try {
         await sendCredentialsEmail(trimmedEmail, trimmedUsername, generatedKey);
+        setCredentialsSent(true);
+        setError("");
+        setStep(3);
       } catch (err) {
         console.error("Failed to send credentials email:", err);
+        setCredentialsSent(false);
+        setError("Credentials email failed. Please check your email settings or try again.");
+        // Stay on step 2 — do not mark setup as complete
       }
-
-      setError("");
-      setStep(3);
     } finally {
       setIsVerifying(false);
     }
@@ -495,13 +500,16 @@ function Profile({ onComplete, onCancel }) {
                   Access key
                 </p>
                 <p className="mt-1 text-sm font-medium text-white">
-                  {email ? "Emailed to your inbox" : "Generated after verification"}
+                  {credentialsSent ? "Emailed to your inbox" : "Will be emailed after verification"}
                 </p>
               </div>
             </div>
             <div className="mt-6 flex items-start gap-2 rounded-lg bg-white/10 p-3 text-xs leading-5 text-slate-300">
               <Mail className="mt-0.5 size-4 shrink-0 text-[#A01A7D]" />
-              Your employee ID and access key have been emailed to your inbox.
+              <div>
+                <p className="font-semibold">{credentialsSent ? "Email sent successfully" : "Sending credentials..."}</p>
+                <p className="mt-1">Your employee ID and secure access key {credentialsSent ? "have been" : "will be"} emailed. Use these credentials to log in.</p>
+              </div>
             </div>
           </section>
 
