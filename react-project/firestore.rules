@@ -1,19 +1,55 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default: Block everything
+    // SECURITY FIX: Default deny-first approach
+    // All access denied unless explicitly allowed below
     match /{document=**} {
       allow read, write: if false;
     }
     
     // Allow user to read/write only their own data
+    // SECURITY FIX: request.auth.uid is verified by Firebase ID token verification
+    // This is the sole source of truth for identity — no client-provided fields are trusted
     match /users/{userId}/statements/{statementId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isAuthenticated() && userOwnsData(userId);
+      allow create: if isAuthenticated() && userOwnsData(userId) && isValidStatement(request.resource.data);
+      allow update: if isAuthenticated() && userOwnsData(userId) && isValidStatement(request.resource.data);
+      allow delete: if isAuthenticated() && userOwnsData(userId);
       
       // Allow transactions under each statement
       match /transactions/{transactionDoc} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read: if isAuthenticated() && userOwnsData(userId);
+        allow create: if isAuthenticated() && userOwnsData(userId) && isValidTransactions(request.resource.data);
+        allow update: if isAuthenticated() && userOwnsData(userId) && isValidTransactions(request.resource.data);
+        allow delete: if isAuthenticated() && userOwnsData(userId);
       }
+    }
+    
+    // Helper functions for security checks
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function userOwnsData(userId) {
+      // SECURITY FIX: Verify user's UID matches the path
+      // Firebase verifies request.auth.uid via ID token; no need to trust client data
+      return request.auth.uid == userId;
+    }
+    
+    function isValidStatement(data) {
+      // Basic validation of statement structure
+      return data.keys().hasAll(['scannedAt', 'fileName', 'bank']) &&
+             data.scannedAt is timestamp &&
+             data.fileName is string &&
+             data.bank is string &&
+             data.fileName.size() <= 255;
+    }
+    
+    function isValidTransactions(data) {
+      // Basic validation of transactions structure
+      return data.keys().hasAll(['transactions', 'savedAt']) &&
+             data.transactions is list &&
+             data.savedAt is timestamp;
     }
   }
 }

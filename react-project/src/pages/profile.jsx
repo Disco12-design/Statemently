@@ -29,10 +29,10 @@ function Profile({ onComplete, onCancel }) {
   const [email, setEmail] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
   const [expectedCode, setExpectedCode] = useState("");
-  const [personalAccessKey, setPersonalAccessKey] = useState("");
   const [error, setError] = useState("");
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  // SECURITY FIX: personalAccessKey removed from state (never store access key on client)
 
   // Returning, already-logged-in user — show a simple details card only.
   if (session?.user) {
@@ -166,10 +166,10 @@ function Profile({ onComplete, onCancel }) {
 
       await createFirebaseEmployeeAccount(trimmedUsername, generatedKey);
 
+      // SECURITY FIX: Do NOT store personalAccessKey in sessionStorage
       saveProfile({
         employeeID: trimmedUsername,
         email: trimmedEmail,
-        personalAccessKey: generatedKey,
         emailVerified: true,
         name: trimmedUsername,
       });
@@ -180,7 +180,6 @@ function Profile({ onComplete, onCancel }) {
         console.error("Failed to send credentials email:", err);
       }
 
-      setPersonalAccessKey(generatedKey);
       setError("");
       setStep(3);
     } finally {
@@ -438,7 +437,6 @@ function Profile({ onComplete, onCancel }) {
                         profile: {
                           employeeID: username.trim(),
                           email: email.trim().toLowerCase(),
-                          personalAccessKey,
                           emailVerified: true,
                           name: username.trim(),
                         },
@@ -494,10 +492,10 @@ function Profile({ onComplete, onCancel }) {
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
-                  Access key delivery
+                  Access key
                 </p>
                 <p className="mt-1 text-sm font-medium text-white">
-                  {personalAccessKey || email || "Generated after verification"}
+                  {email ? "Emailed to your inbox" : "Generated after verification"}
                 </p>
               </div>
             </div>

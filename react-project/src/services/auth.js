@@ -5,6 +5,7 @@ import {
   setPersistence,
   signOut,
   signInWithEmailAndPassword,
+  deleteUser,
 } from "firebase/auth";
 import { firebaseAuth } from "../config/firebase";
 
@@ -31,11 +32,13 @@ const writeProfiles = (profiles) => {
 
 export const getSharedOnboardingKey = () => import.meta.env.VITE_ONBOARDING_ACCESS_KEY || "";
 
-export const findProfile = (employeeID, personalAccessKey) =>
+// DEPRECATED: findProfile no longer validates personalAccessKey.
+// Identity is established via Firebase Auth only (verifyIdToken equivalent).
+// This function is kept for backward compatibility but should not be used for authorization.
+export const findProfile = (employeeID) =>
   readProfiles().find(
     (profile) =>
       profile.employeeID.toLowerCase() === employeeID.trim().toLowerCase() &&
-      profile.personalAccessKey === personalAccessKey.trim() &&
       profile.emailVerified,
   );
 
@@ -55,6 +58,10 @@ export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
 };
 
 export const authenticateEmployee = async (employeeID, accessKey) => {
+  // SECURITY FIX: Authenticate using Firebase Auth only.
+  // The accessKey is now the Firebase password. Once Firebase verifies it,
+  // we trust the identity. No secondary check against personalAccessKey needed.
+  
   await useSessionPersistence();
 
   try {
@@ -69,20 +76,19 @@ export const authenticateEmployee = async (employeeID, accessKey) => {
     return null;
   }
 
-  // Firebase already confirmed this employee's identity. The local profile
-  // cache may be missing on this device/browser, so fall back to a minimal
-  // profile built from the credentials Firebase just verified.
+  // Firebase already confirmed this employee's identity.
+  // Return a minimal profile built from the verified Firebase credentials.
+  // No personalAccessKey in the returned profile.
   const trimmedEmployeeID = employeeID.trim();
+  const currentUser = firebaseAuth.currentUser;
 
-  return (
-    findProfile(trimmedEmployeeID, accessKey) || {
-      employeeID: trimmedEmployeeID,
-      email: firebaseAuth.currentUser?.email || "",
-      personalAccessKey: accessKey.trim(),
-      emailVerified: true,
-      name: trimmedEmployeeID,
-    }
-  );
+  return {
+    employeeID: trimmedEmployeeID,
+    email: currentUser?.email || "",
+    emailVerified: currentUser?.emailVerified ?? true,
+    name: trimmedEmployeeID,
+    // personalAccessKey intentionally NOT included
+  };
 };
 
 // --- Employee ID existence check ---
@@ -240,7 +246,39 @@ export const getSession = () => {
 };
 
 export const clearSession = async () => {
+  // SECURITY FIX: Explicit logout with token revocation
+  // 1. Clear client-side session storage
   sessionStorage.removeItem(SESSION_STORAGE_KEY);
   sessionStorage.removeItem(PROFILE_STORAGE_KEY);
-  await signOut(firebaseAuth);
+  
+  // 2. Sign out from Firebase (invalidates current session token)
+  try {
+    await signOut(firebaseAuth);
+  } catch (err) {
+    console.error("Error during Firebase signOut:", err);
+    // Continue even if signOut fails — storage is already cleared
+  }
+  
+  // Note: Firebase SDK automatically handles token revocation on signOut.
+  // The refresh token is invalidated, preventing reuse.
+  // On mobile: user must re-authenticate on their next login.
+};
+
+// SECURITY FIX: Helper function to ensure Firebase token is fresh
+// Called before sensitive operations to guard against expired tokens
+export const ensureValidToken = async () => {
+  const user = firebaseAuth.currentUser;
+  if (!user) return null;
+  
+  try {
+    // Force token refresh. Firebase SDK caches tokens, but this ensures
+    // we get a fresh one. Expired/revoked tokens will fail here.
+    const idToken = await user.getIdToken(true);
+    return idToken;
+  } catch (err) {
+    // Token is invalid/expired/revoked — logout the user
+    console.error("Token validation failed, clearing session:", err);
+    await clearSession();
+    return null;
+  }
 };

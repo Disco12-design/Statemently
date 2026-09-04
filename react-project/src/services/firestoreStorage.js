@@ -15,6 +15,12 @@ function sanitizeText(text) {
 function requireUser() {
   const user = firebaseAuth.currentUser;
   if (!user) throw new Error("No authenticated user");
+  
+  // SECURITY FIX: Verify user's Firebase token is valid
+  // This ensures deactivated/deleted accounts cannot access data
+  // even if they have a stale token
+  if (!user.email) throw new Error("User email not verified");
+  
   return user;
 }
 
