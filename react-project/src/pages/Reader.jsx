@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import * as pdfjsLib from 'pdfjs-dist'
-import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { analyzeCapitec } from '../services/bankAnalyzers/capitacAnalyses'
 import { analyzeFnb } from '../services/bankAnalyzers/fnbAnalyses'
 import { analyzeAbsa } from '../services/bankAnalyzers/absaAnalyses'
 import { analyzeNedbank } from '../services/bankAnalyzers/netbankAnalyses'
 import { saveHistoryEntry, saveProcessedTransactions } from '../services/firestoreStorage'
+import { analyzeStandardBusiness } from '../services/BusinessAnalyzers/standardBusinessAnalyzer'
 import { toast } from 'react-toastify'
 import {
   FileText,
@@ -22,9 +21,30 @@ import {
 
 // Fix for Vite: Use absolute import path instead of relative node_modules path
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
+let pdfjsLibPromise = null
 
-function readFileAsDataUrl(file) {
+function getPdfJs() {
+  if (!pdfjsLibPromise) {
+    pdfjsLibPromise = import('pdfjs-dist').then((pdfjsLib) => {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
+      return pdfjsLib
+    })
+  }
+
+  return pdfjsLibPromise
+}
+
+let exceljsPromise = null
+
+function getExcelJS() {
+  if (!exceljsPromise) {
+    exceljsPromise = import('exceljs').then((module) => module.default)
+  }
+
+  return exceljsPromise
+}
+
+function readFileAsDataUrl(file) { 
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
@@ -43,6 +63,7 @@ const BANKS = [
   { id: 'standard-bank', name: 'Standard Bank' },
   { id: 'absa', name: 'Absa' },
   { id: 'nedbank', name: 'Nedbank' },
+  { id: 'business-account', name: 'Business Account (Standard Bank)' },
 ]
 
 // =========================================================
@@ -435,6 +456,9 @@ function bankSpecificParser(bank, lines, fullText) {
       })
     }
 
+    case 'business-account':
+      return toTransactionArray(analyzeStandardBusiness(fullText))
+
     default:
       return []
   }
@@ -708,6 +732,9 @@ function Reader() {
 
     const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf')
     if (!isPdf) throw new Error('The selected file is not a PDF.')
+
+    setStatus('Loading PDF engine...')
+    const pdfjsLib = await getPdfJs()
 
     setStatus('Reading PDF file...')
 
@@ -1071,6 +1098,9 @@ function Reader() {
 
     try {
       setError('')
+      setStatus('Loading Excel engine...')
+      const ExcelJS = await getExcelJS()
+
       setStatus('Creating Excel table...')
 
       const workbook = new ExcelJS.Workbook()
