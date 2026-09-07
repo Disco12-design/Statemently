@@ -1176,7 +1176,7 @@ function Reader() {
                   </div>
 
                   <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
-                    <iframe title="PDF preview" src={previewUrl} className="h-[470px] w-full border-0" />
+                    <iframe title="PDF preview" src={previewUrl} className="h-117.5 w-full border-0" />
                   </div>
 
                   <p className="mt-2 text-[11px] leading-5 text-slate-500">

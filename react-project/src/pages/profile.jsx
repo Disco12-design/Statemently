@@ -33,10 +33,7 @@ function Profile({ onComplete, onCancel }) {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [credentialsSent, setCredentialsSent] = useState(false);
-  // SECURITY FIX: personalAccessKey removed from state (never store access key on client)
-  // credentialsSent: tracks if credentials email was successfully sent (not just entered)
-
-  // Returning, already-logged-in user — show a simple details card only.
+ 
   if (session?.user) {
     return (
       <div className="min-h-screen bg-[#f5f6f8] text-slate-900 flex items-center justify-center p-6">
@@ -106,10 +103,10 @@ function Profile({ onComplete, onCancel }) {
     }
     
     // Validate employee ID characters (alphanumeric, dots, hyphens, underscores only)
-    if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-      setError("Employee ID can only contain letters, numbers, dots (.), hyphens (-), and underscores (_).");
-      return;
-    }
+    if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
+  setError("Employee ID can only contain letters, numbers, hyphens (-), and underscores (_) and no spacing.");
+  return;
+}
     
     // Validate email format
     const trimmedEmail = email.trim();
