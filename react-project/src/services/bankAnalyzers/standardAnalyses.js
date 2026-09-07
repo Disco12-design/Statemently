@@ -1,11 +1,3 @@
-// ============================================================
-// BANK STATEMENT ANALYZER ENGINE — South African Banks
-// Supports: FNB, Capitec, Standard Bank, Absa, Nedbank, Generic
-//
-// Debit  = money leaving the account
-// Credit = money entering the account
-// A transaction is never both.
-// ============================================================
 
 export const BANKS = [
   { id: 'auto', name: 'Automatically Detect' },

@@ -30,21 +30,16 @@ function getPdfJs() {
       return pdfjsLib
     })
   }
-
   return pdfjsLibPromise
 }
 
 let exceljsPromise = null
-
 function getExcelJS() {
-  if (!exceljsPromise) {
-    exceljsPromise = import('exceljs').then((module) => module.default)
-  }
-
+  if (!exceljsPromise) exceljsPromise = import('exceljs').then((module) => module.default)
   return exceljsPromise
 }
 
-function readFileAsDataUrl(file) { 
+function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
@@ -53,10 +48,7 @@ function readFileAsDataUrl(file) {
   })
 }
 
-// =========================================================
-// SUPPORTED BANKS
-// =========================================================
-
+// --- Supported banks ---
 const BANKS = [
   { id: 'fnb', name: 'FNB' },
   { id: 'capitec', name: 'Capitec' },
@@ -66,20 +58,14 @@ const BANKS = [
   { id: 'business-account', name: 'Business Account (Standard Bank)' },
 ]
 
-// =========================================================
-// SHARED PATTERNS
-// =========================================================
-
+// --- Shared patterns ---
 const DATE_REGEX =
   /\b(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{2,4})\b/gi
 
 const MONEY_REGEX =
   /(?:R\s*)?\(?-?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?-?|(?:R\s*)?\(?-?\d+(?:\.\d{2})\)?-?/g
 
-// =========================================================
-// TEXT / MONEY HELPERS
-// =========================================================
-
+// --- Text / money helpers ---
 function normaliseText(text) {
   return String(text || '')
     .replace(/\u00a0/g, ' ')
@@ -114,7 +100,6 @@ function cleanMoney(value) {
 
 function extractMoneyTokens(text) {
   const matches = String(text || '').match(MONEY_REGEX) || []
-
   return matches
     .map((raw) => ({
       raw,
@@ -136,10 +121,7 @@ function normaliseDate(value) {
   return String(value).replace(/\s+/g, ' ').trim()
 }
 
-// =========================================================
-// STANDARD BANK DATE HELPERS
-// =========================================================
-
+// --- Standard Bank date helpers ---
 function standardBankDate(month, day, statementStartDate = null, statementEndDate = null) {
   const monthNumber = Number(month)
   const dayNumber = Number(day)
@@ -180,10 +162,7 @@ function extractStandardBankStatementDates(text) {
   }
 }
 
-// =========================================================
-// BUILD PDF LINES (group PDF.js text items into visual rows)
-// =========================================================
-
+// --- Build PDF lines (group PDF.js text items into visual rows) ---
 function buildPdfLines(textContent) {
   const usableItems = (textContent?.items || []).filter(
     (item) => typeof item.str === 'string' && item.str.trim()
@@ -212,17 +191,13 @@ function buildPdfLines(textContent) {
   })
 }
 
-// =========================================================
-// STANDARD BANK ANALYZER
-// =========================================================
-
+// --- Standard Bank analyzer ---
 const STANDARD_BANK_TRANSACTION_REGEX =
   /^(.*?)\s+(-?\(?[\d,]+\.\d{2}\)?-?)\s+(\d{2})\s+(\d{2})\s+([\d,]+\.\d{2})$/
 
 const STANDARD_BANK_CREDIT_REGEX =
   /^(.*?)\s+([\d,]+\.\d{2})\s+(\d{2})\s+(\d{2})\s+([\d,]+\.\d{2})$/
 
-// Header/footer/metadata lines that never carry transaction data.
 const STANDARD_BANK_SKIP_PATTERNS = [
   /ONLINE BANKING/,
   /CUSTOMER CARE CENTRE/,
@@ -249,8 +224,6 @@ const STANDARD_BANK_SKIP_PATTERNS = [
   /PAGE [123] OF/,
 ]
 
-// Lines that continue the previous transaction's description rather than
-// starting a new one, but should not be appended if they're clearly noise.
 const STANDARD_BANK_CONTINUATION_NOISE =
   /^(ONLINE BANKING|PO BOX|BOOYSENS|CUSTOMER CARE|E-MAIL|MISS\s|STATEMENT|MONTHLY EMAIL|BANK STATEMENT|MYMO CURRENT ACCOUNT|PLEASE|THE STANDARD BANK|VAT|ACCOUNT SUMMARY|DETAILS OF AGREEMENT)/i
 
@@ -286,7 +259,6 @@ function parseStandardBank(lines, fullText = '') {
       continue
     }
 
-    // Debit / credit transaction (amount may carry a trailing "-" for debit)
     const debitOrCreditMatch = line.match(STANDARD_BANK_TRANSACTION_REGEX)
     if (debitOrCreditMatch) {
       flushPending()
@@ -311,8 +283,6 @@ function parseStandardBank(lines, fullText = '') {
       continue
     }
 
-    // Credit transaction without a trailing sign — only accepted when the
-    // description wording actually looks like an incoming payment.
     const creditMatch = line.match(STANDARD_BANK_CREDIT_REGEX)
     if (creditMatch) {
       const description = creditMatch[1].trim()
@@ -331,7 +301,6 @@ function parseStandardBank(lines, fullText = '') {
       }
     }
 
-    // Otherwise, treat as a continuation of the previous description.
     if (pendingTransaction && !STANDARD_BANK_CONTINUATION_NOISE.test(line)) {
       pendingTransaction.description = `${pendingTransaction.description} ${line}`.replace(/\s+/g, ' ').trim()
     }
@@ -341,10 +310,7 @@ function parseStandardBank(lines, fullText = '') {
   return transactions
 }
 
-// =========================================================
-// GENERIC TRANSACTION ANALYZER (last-resort fallback)
-// =========================================================
-
+// --- Generic transaction analyzer (last-resort fallback) ---
 function genericTransactionParser(lines) {
   const transactions = []
   if (!Array.isArray(lines) || lines.length === 0) return transactions
@@ -407,12 +373,7 @@ function genericTransactionParser(lines) {
   return transactions
 }
 
-// =========================================================
-// BANK PARSER ENGINE
-// =========================================================
-
-// Normalize a bank analyzer's return value — either a plain array, or an
-// { transactions: [...] } wrapper — down to a plain array.
+// --- Bank parser engine ---
 function toTransactionArray(result) {
   if (Array.isArray(result)) return result
   if (Array.isArray(result?.transactions)) return result.transactions
@@ -434,9 +395,7 @@ function bankSpecificParser(bank, lines, fullText) {
       return toTransactionArray(analyzeAbsa(fullText))
 
     // Nedbank analyzer returns { amount, type: 'credit'|'debit' } per
-    // transaction, so it is adapted here to the shared
-    // { debit, credit, type: 'Credit'|'Debit' } shape used by every
-    // other bank and by the Reader's table/export.
+    // transaction — adapted here to the shared { debit, credit, type } shape.
     case 'nedbank':
     case 'netbank': {
       const rawNedbankTransactions = toTransactionArray(analyzeNedbank(fullText))
@@ -464,11 +423,7 @@ function bankSpecificParser(bank, lines, fullText) {
   }
 }
 
-// =========================================================
-// COMMON BALANCE DIFFERENCE ENGINE
-// (shared by the local Capitec/Absa/Nedbank fallback parsers below)
-// =========================================================
-
+// --- Common balance-difference engine (shared by local fallback parsers) ---
 function calculateTransactionsFromRows(rows) {
   const result = []
   let previousBalance = null
@@ -530,8 +485,6 @@ function calculateTransactionsFromRows(rows) {
     if (amount !== null && type === 'Credit') { debit = 0; credit = amount }
     else if (amount !== null && type === 'Debit') { debit = amount; credit = 0 }
 
-    // Capitec-specific fallback: if no candidate amount was found at all,
-    // fall back to the raw balance movement.
     if (row.bank === 'capitec' && amount === null && previousBalance !== null) {
       const balanceMovement = Math.abs(balance - previousBalance)
       if (type === 'Debit') debit = balanceMovement
@@ -546,10 +499,6 @@ function calculateTransactionsFromRows(rows) {
   return result
 }
 
-// Shared row-builder for the three simple date-based local fallback
-// parsers below. `detectDirection`, when given, can tag a row's
-// transactionType and rewrite its description — used by the Capitec
-// fallback to flag explicit "Money In" / "Money Out" wording.
 function buildDateBasedRows(lines, { bank = null, defaultDescription = 'Bank Transaction', detectDirection = null } = {}) {
   const rows = []
 
@@ -583,14 +532,9 @@ function buildDateBasedRows(lines, { bank = null, defaultDescription = 'Bank Tra
   return rows
 }
 
-// =========================================================
-// CAPITEC / ABSA / NEDBANK — LOCAL FALLBACK PARSERS
-// =========================================================
+// --- Capitec / Absa / Nedbank local fallback parsers ---
 // Kept for compatibility. The real analyzers are analyzeCapitec(),
-// analyzeAbsa(), and analyzeNedbank(), wired in bankSpecificParser()
-// above — these are only used as a last-resort fallback.
-// =========================================================
-
+// analyzeAbsa(), and analyzeNedbank(), wired in bankSpecificParser() above.
 function parseCapitec(lines) {
   const rows = buildDateBasedRows(lines, {
     bank: 'capitec',
@@ -616,10 +560,7 @@ function parseNedbank(lines) {
   return calculateTransactionsFromRows(buildDateBasedRows(lines, { defaultDescription: 'Nedbank Transaction' }))
 }
 
-// =========================================================
-// CLEANUP / VALIDATION
-// =========================================================
-
+// --- Cleanup / validation ---
 function removeDuplicateTransactions(transactions) {
   const seen = new Set()
 
@@ -668,10 +609,7 @@ function validateTransactionData(transactionList) {
   return { valid: true, message: 'All transactions passed validation.' }
 }
 
-// =========================================================
-// EXPORT ROW BUILDER (shared by CSV and Excel export)
-// =========================================================
-
+// --- Export row builder (shared by CSV and Excel export) ---
 const EXPORT_HEADERS = ['Date', 'Description', 'Debit', 'Credit', 'Balance', 'Type']
 
 function toExportRows(transactions) {
@@ -685,16 +623,22 @@ function toExportRows(transactions) {
   ])
 }
 
-// =========================================================
-// STATUS ICON (shared by the file panel and the pipeline footer)
-// =========================================================
-
+// --- Status icon (shared by the file panel and the pipeline footer) ---
 function StatusIcon({ isProcessing, isComplete, hasError, size = 16 }) {
   if (isProcessing) return <Loader2 size={size} className="animate-spin text-[#00A896]" />
   if (isComplete) return <CheckCircle2 size={size} className="text-emerald-600" />
   if (hasError) return <AlertCircle size={size} className="text-red-500" />
   return <FileText size={size} className="text-slate-400" />
 }
+
+// --- Pipeline step definitions (used to render the 5-step tracker) ---
+const PIPELINE_STEPS = [
+  { number: '1', title: 'Read PDF', description: 'Extract text' },
+  { number: '2', title: 'Analyze', description: 'Find transactions' },
+  { number: '3', title: 'Validate', description: 'Check data' },
+  { number: '4', title: 'Store', description: 'Save to Firestore' },
+  { number: '5', title: 'Export', description: 'Generate CSV / Excel' },
+]
 
 // =========================================================
 // MAIN COMPONENT
@@ -723,10 +667,7 @@ function Reader() {
     }
   }, [previewUrl])
 
-  // =======================================================
-  // READ PDF
-  // =======================================================
-
+  // --- Read PDF ---
   const extractPdfText = async (file) => {
     if (!file) throw new Error('No PDF file was provided.')
 
@@ -790,10 +731,7 @@ function Reader() {
     }
   }
 
-  // =======================================================
-  // ANALYZE
-  // =======================================================
-
+  // --- Analyze ---
   const analyzeTransactions = (pdfResult) => {
     const allLines = pdfResult.pages.flatMap((page) => page.lines || [])
     const bankToUse = selectedBank
@@ -801,13 +739,11 @@ function Reader() {
     let result = bankSpecificParser(bankToUse, allLines, pdfResult.fullText)
     result = cleanTransactions(result)
 
-    // Generic fallback — do NOT use for Capitec, which has its own
-    // dedicated analyzer.
+    // Generic fallback — never used for Capitec, which has its own dedicated analyzer.
     if (result.length === 0 && bankToUse !== 'capitec') {
       result = cleanTransactions(genericTransactionParser(allLines))
     }
 
-    // Second generic fallback — again, do not override Capitec.
     if (result.length === 0 && bankToUse !== 'capitec') {
       const flattened = pdfResult.fullText.replace(/--- PAGE \d+ ---/gi, '\n').split('\n').filter(Boolean)
       result = cleanTransactions(genericTransactionParser(flattened))
@@ -816,10 +752,7 @@ function Reader() {
     return { transactions: result, bank: bankToUse }
   }
 
-  // =======================================================
-  // STORE
-  // =======================================================
-
+  // --- Store (Firestore) ---
   const storeTransactions = async (transactionList) => {
     try {
       const statementId = `${Date.now()}-${Math.random().toString(36).substring(7)}`
@@ -850,10 +783,7 @@ function Reader() {
     }
   }
 
-  // =======================================================
-  // FILE SELECT
-  // =======================================================
-
+  // --- File select ---
   const handleFileSelect = (event) => {
     const file = event.target.files?.[0]
     if (!file) return
@@ -881,10 +811,7 @@ function Reader() {
     toast.success(`"${file.name}" selected.`)
   }
 
-  // =======================================================
-  // START PROCESSING
-  // =======================================================
-
+  // --- Start processing ---
   const handleReadPdf = async () => {
     if (!selectedFile) {
       setError('Please select a PDF first.')
@@ -934,8 +861,8 @@ function Reader() {
       setCompletedSteps([1, 2, 3])
 
       setPipelineStep(4)
-      setStatus('Saving transactions locally...')
-      storeTransactions(analysis.transactions)
+      setStatus('Saving transactions to Firestore...')
+      await storeTransactions(analysis.transactions)
       await storeHistoryEntry(analysis, pdfResult.fullText)
 
       setExportConfirmed(false)
@@ -954,10 +881,7 @@ function Reader() {
     }
   }
 
-  // =======================================================
-  // RE-ANALYZE
-  // =======================================================
-
+  // --- Re-analyze ---
   const reanalyzeWithBank = async () => {
     if (!selectedFile || extractedPages.length === 0) return
     if (!selectedBank) {
@@ -990,8 +914,8 @@ function Reader() {
       setCompletedSteps([1, 2, 3])
 
       setPipelineStep(4)
-      setStatus('Saving transactions locally...')
-      storeTransactions(analysis.transactions)
+      setStatus('Saving transactions to Firestore...')
+      await storeTransactions(analysis.transactions)
       await storeHistoryEntry(analysis)
       setCompletedSteps([1, 2, 3, 4])
 
@@ -1010,10 +934,7 @@ function Reader() {
 
   const getBankName = (bankId) => BANKS.find((bank) => bank.id === bankId)?.name || 'Bank'
 
-  // =======================================================
-  // CLEAR
-  // =======================================================
-
+  // --- Clear ---
   const closePreview = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setPreviewUrl('')
@@ -1046,10 +967,7 @@ function Reader() {
   const formatMoney = (amount) =>
     `R ${Number(amount || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-  // =======================================================
-  // EXPORT CSV
-  // =======================================================
-
+  // --- Export CSV ---
   const generateCSV = () => {
     if (!transactions || transactions.length === 0) {
       setError('There are no transactions available to export.')
@@ -1085,10 +1003,7 @@ function Reader() {
     }
   }
 
-  // =======================================================
-  // EXPORT EXCEL
-  // =======================================================
-
+  // --- Export Excel ---
   const generateExcel = async () => {
     if (!transactions || transactions.length === 0) {
       setError('There are no transactions available to export.')
@@ -1158,10 +1073,7 @@ function Reader() {
     }
   }
 
-  // =======================================================
-  // PIPELINE CLICK
-  // =======================================================
-
+  // --- Pipeline click ---
   const handlePipelineClick = (step) => {
     if (!completedSteps.includes(step) && pipelineStep !== step) return
 
@@ -1518,11 +1430,17 @@ function Reader() {
           </div>
 
           <div className="grid gap-3 md:grid-cols-5">
-            <PipelineStep number="1" title="Read PDF" description="Extract text" currentStep={pipelineStep} completed={completedSteps.includes(1)} onClick={() => handlePipelineClick(1)} />
-            <PipelineStep number="2" title="Analyze" description="Find transactions" currentStep={pipelineStep} completed={completedSteps.includes(2)} onClick={() => handlePipelineClick(2)} />
-            <PipelineStep number="3" title="Validate" description="Check data" currentStep={pipelineStep} completed={completedSteps.includes(3)} onClick={() => handlePipelineClick(3)} />
-            <PipelineStep number="4" title="Store" description="Save locally" currentStep={pipelineStep} completed={completedSteps.includes(4)} onClick={() => handlePipelineClick(4)} />
-            <PipelineStep number="5" title="Export" description="Generate CSV / Excel" currentStep={pipelineStep} completed={completedSteps.includes(5)} onClick={() => handlePipelineClick(5)} />
+            {PIPELINE_STEPS.map(({ number, title, description }) => (
+              <PipelineStep
+                key={number}
+                number={number}
+                title={title}
+                description={description}
+                currentStep={pipelineStep}
+                completed={completedSteps.includes(Number(number))}
+                onClick={() => handlePipelineClick(Number(number))}
+              />
+            ))}
           </div>
 
           <div className="mt-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
@@ -1537,10 +1455,6 @@ function Reader() {
     </div>
   )
 }
-
-// =========================================================
-// PIPELINE STEP
-// =========================================================
 
 function PipelineStep({ number, title, description, currentStep, completed, onClick }) {
   const isCurrent = currentStep === Number(number)

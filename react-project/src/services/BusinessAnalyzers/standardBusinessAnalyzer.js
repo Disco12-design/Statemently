@@ -53,30 +53,19 @@ export const analyzeStandardBusiness = (text) => {
 
   let current = null;
 
-  /*
-   * Standard Bank transaction format:
-   *
-   * Page
-   * Description
-   * Service Fee
-   * Debit
-   * Credit
-   * Date
-   * Balance
-   *
-   * Example:
-   *
-   * 1 ELECTRONIC BANKING PAYMENT TO
-   * 0.00 -9,187.00 0.00 20260520 16,741,139.17
-   *
-   * The description may continue onto another line.
-   */
+ 
 
   const transactionEndRegex =
     /^(.*?)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(\d{8})\s+(-?[\d,]+\.\d{2})$/;
 
   const transactionWithPageRegex =
     /^\d+\s+(.*?)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(\d{8})\s+(-?[\d,]+\.\d{2})$/;
+
+  // Match fields-only rows (no description prefix): used for split-row format
+  const fieldsOnlyRegex =
+    /^(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})\s+(\d{8})\s+(-?[\d,]+\.\d{2})$/;
+
+  let bufferedDescription = null; // Buffer for description lines that appear separately
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -91,6 +80,7 @@ export const analyzeStandardBusiness = (text) => {
      * These are not actual transactions.
      */
     if (isBalanceLine(line)) {
+      bufferedDescription = null; // Clear buffer on metadata lines
       continue;
     }
 
@@ -98,6 +88,12 @@ export const analyzeStandardBusiness = (text) => {
 
     if (!match) {
       match = line.match(transactionEndRegex);
+    }
+
+    // Check for fields-only row (split-row format)
+    let fieldsMatch = null;
+    if (!match) {
+      fieldsMatch = line.match(fieldsOnlyRegex);
     }
 
     if (match) {
@@ -149,18 +145,60 @@ export const analyzeStandardBusiness = (text) => {
         type
       };
 
+      bufferedDescription = null; // Clear buffer after using description
+      continue;
+    } else if (fieldsMatch) {
+      /*
+       * Fields-only row (split-row format).
+       * Use buffered description if available.
+       */
+      if (current) {
+        transactions.push(current);
+        current = null;
+      }
+
+      const serviceFee = cleanAmount(fieldsMatch[1]);
+      const debitRaw = cleanAmount(fieldsMatch[2]);
+      const creditRaw = cleanAmount(fieldsMatch[3]);
+      const date = parseStandardDate(fieldsMatch[4]);
+      const balance = cleanAmount(fieldsMatch[5]);
+
+      const debit = Math.abs(debitRaw);
+      const credit = Math.abs(creditRaw);
+
+      let finalDebit = debit;
+      let finalCredit = credit;
+
+      if (finalDebit === 0 && finalCredit === 0 && serviceFee > 0) {
+        finalDebit = serviceFee;
+      }
+
+      const type = finalDebit > 0 ? 'Debit' : (finalCredit > 0 ? 'Credit' : 'Unknown');
+
+      current = {
+        date,
+        description: bufferedDescription ? cleanDescription(bufferedDescription) : 'Transaction',
+        debit: finalDebit,
+        credit: finalCredit,
+        balance,
+        fee: serviceFee,
+        type
+      };
+
+      bufferedDescription = null; // Clear buffer after using description
       continue;
     }
 
     /*
-     * Continuation line.
+     * Continuation line or buffered description.
      *
-     * Example:
+     * Example of split-row format:
      *
-     * ELECTRONIC BANKING PAYMENT TO
+     * 1 ELECTRONIC BANKING PAYMENT TO
      * AAA11 TIGER WHEELS UJH6410:55
      *
      * The second line belongs to the transaction above it.
+     * The first line (if not yet matched) is buffered as description.
      */
     if (current) {
       if (!isFooter(line)) {
@@ -168,6 +206,9 @@ export const analyzeStandardBusiness = (text) => {
           `${current.description} ${line}`
         );
       }
+    } else if (!isFooter(line)) {
+      // Buffer description/page text that appears separately
+      bufferedDescription = line;
     }
   }
 
