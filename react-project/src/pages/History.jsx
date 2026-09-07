@@ -123,7 +123,7 @@ function History() {
           {filteredRecords.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-slate-300 px-6 py-14 text-center">
               <FileText size={30} className="mx-auto text-slate-400" />
-              <h3 className="mt-3 text-sm font-semibold text-slate-800">
+              <h3 className="mt-3 text-sm font-semibold text-[#A01A7D]">
                 {records.length
                   ? "No matching documents"
                   : "No scanned documents yet"}
