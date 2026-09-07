@@ -9,6 +9,16 @@
   <body>
     <div id="root"></div>
 
+    <script>
+      // Firebase v12.18.0 performance monitoring bug fix
+      // Suppresses: "Cannot read properties of undefined (reading 'startTime')"
+      window.addEventListener('error', (event) => {
+        if (event.message && event.message.includes('startTime') && event.filename && event.filename.includes('firebase')) {
+          event.preventDefault();
+          console.warn('[Firebase] Performance monitoring error suppressed');
+        }
+      });
+    </script>
 
     <script type="module" src="/src/main.jsx"></script>
   </body>
