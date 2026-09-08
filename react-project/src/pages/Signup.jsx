@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { KeyRound, Eye, EyeOff, UserPlus } from "lucide-react";
+import {
+  KeyRound,
+  Eye,
+  EyeOff,
+  UserPlus,
+  ShieldCheck,
+  FileText,
+  Building2,
+  ArrowRight,
+} from "lucide-react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import signupImage from "../assets/login.jpg";
@@ -72,7 +81,8 @@ function Signup({ onSignup }) {
                 />
               </div>
 
-              <span className="font-extrabold tracking-tight text-lg text-slate-900 uppercase">
+              <span className="font-extrabold tracking-tight text-lg text-slate-900 uppercase flex items-center gap-1.5">
+                <Building2 className="size-4 text-slate-500" aria-hidden="true" />
                 AV Thomas & Associates
               </span>
             </div>
@@ -83,15 +93,18 @@ function Signup({ onSignup }) {
                 Create Your Account
               </h1>
 
-              <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-md">
-                Sign up to read, analyse and validate bank statements in seconds, across the top 5 South African banks. No more manual line-by-line parsing.
+              <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-md flex items-start gap-2">
+                <FileText className="size-4 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Sign up to read, analyse and validate bank statements in seconds, across the top 5 South African banks. No more manual line-by-line parsing.
+                </span>
               </p>
             </div>
 
             {/* Signup form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Access key input */}
-              <div className="relative flex items-center rounded-full bg-white border border-slate-200 shadow-sm transition-all focus-within:border-black focus-within:ring-1 focus-within:ring-black">
+              <div className="relative flex items-center rounded-full bg-white border border-slate-200 shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition-all duration-200 focus-within:border-black focus-within:ring-1 focus-within:ring-black focus-within:shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
                 <div className="pl-4 pr-2 flex items-center text-slate-500">
                   <div className="size-7 rounded-full bg-slate-50 border border-slate-200/70 flex items-center justify-center">
                     <KeyRound className="size-3.5 text-slate-600" />
@@ -171,6 +184,7 @@ function Signup({ onSignup }) {
                   <>
                     <UserPlus className="size-4" />
                     Create Account
+                    <ArrowRight className="size-4" aria-hidden="true" />
                   </>
                 )}
               </button>
@@ -212,7 +226,8 @@ function Signup({ onSignup }) {
               </p>
             </div>
 
-            <span className="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider text-white border border-white/30">
+            <span className="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider text-white border border-white/30 flex items-center gap-1">
+              <ShieldCheck className="size-3" aria-hidden="true" />
               Enterprise
             </span>
           </div>
