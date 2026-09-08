@@ -13,6 +13,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import signupImage from "../assets/login.jpg";
 import logo from "../assets/converted_images.jpeg";
+import { Classic } from "../components/loading-ui/classic";
 
 import {
   getSharedOnboardingKey,
@@ -82,7 +83,7 @@ function Signup({ onSignup }) {
               </div>
 
               <span className="font-extrabold tracking-tight text-lg text-slate-900 uppercase flex items-center gap-1.5">
-                <Building2 className="size-4 text-slate-500" aria-hidden="true" />
+               
                 AV Thomas & Associates
               </span>
             </div>
@@ -94,9 +95,11 @@ function Signup({ onSignup }) {
               </h1>
 
               <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-md flex items-start gap-2">
-                <FileText className="size-4 text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+               
                 <span>
-                  Sign up to read, analyse and validate bank statements in seconds, across the top 5 South African banks. No more manual line-by-line parsing.
+                  Sign up to read, analyse and validate bank statements in
+                  seconds, across the top 5 South African banks. No more manual
+                  line-by-line parsing.
                 </span>
               </p>
             </div>
@@ -128,15 +131,11 @@ function Signup({ onSignup }) {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowAccessKey((previous) => !previous)
-                  }
+                  onClick={() => setShowAccessKey((previous) => !previous)}
                   className="absolute right-4 text-slate-400 hover:text-slate-700 focus:outline-none transition cursor-pointer"
                   tabIndex={-1}
                   aria-label={
-                    showAccessKey
-                      ? "Hide access key"
-                      : "Show access key"
+                    showAccessKey ? "Hide access key" : "Show access key"
                   }
                 >
                   {showAccessKey ? (
@@ -162,22 +161,7 @@ function Signup({ onSignup }) {
               >
                 {isLoading ? (
                   <span className="inline-flex items-center gap-2">
-                    <svg
-                      className="size-4 animate-spin text-white"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                    </svg>
-
+                    <Classic className="size-4" />
                     Setting up...
                   </span>
                 ) : (
@@ -189,7 +173,7 @@ function Signup({ onSignup }) {
                 )}
               </button>
 
-              <p className="text-center text-xs text-slate-500 mt-4">
+              <p className="text-center text-xs text-slate-500 mt-4 justify-between">
                 Already have an account?{" "}
                 <button
                   type="button"

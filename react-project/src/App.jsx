@@ -8,11 +8,8 @@ import History from "./pages/History";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Profile from "./pages/profile";
-import {
-  clearSession,
-  getSession,
-  startSession,
-} from "./services/auth";
+import { Classic } from "./components/loading-ui/classic";
+import { clearSession, getSession, startSession } from "./services/auth";
 import { firebaseAuth } from "./config/firebase";
 
 function App() {
@@ -22,8 +19,6 @@ function App() {
   const [justLoggedIn, setJustLoggedIn] = useState(false);
 
   // SECURITY FIX: Wait for Firebase auth to initialize before restoring session
-  // On page refresh, sessionStorage is cleared but Firebase auth persists in IndexedDB
-  // We must wait for Firebase to load before calling getSession()
   useEffect(() => {
     const unsubscribe = firebaseAuth.onAuthStateChanged(() => {
       // Firebase has finished initializing — now safe to restore session
@@ -35,6 +30,7 @@ function App() {
     return unsubscribe;
   }, []);
 
+  // Handle user login and update session state accordingly
   const handleLogin = ({ onboarding, profile }) => {
     if (onboarding) {
       setSession({ onboarding: true });
@@ -42,15 +38,16 @@ function App() {
       return { success: true };
     }
 
+    // SECURITY FIX: Ensure that onboarding flow is handled before starting a new session
     const authenticatedSession = startSession(profile);
     setSession(authenticatedSession);
-    // Flag lives in App state (not router state) so it survives the session/route transition intact.
     setJustLoggedIn(true);
     navigate("/dashboard", { replace: true });
 
     return { success: true };
   };
 
+  // Handle user signup and update session state accordingly
   const handleSignup = ({ onboarding }) => {
     if (onboarding) {
       setSession({ onboarding: true });
@@ -59,6 +56,7 @@ function App() {
     }
   };
 
+  // Handle user logout and clear session state
   const handleLogout = async () => {
     await clearSession();
     setSession(null);
@@ -66,19 +64,22 @@ function App() {
   };
 
   const renderContent = () => {
-    // SECURITY FIX: Show loading state while Firebase auth initializes
-    // This prevents flashing "logged out" state during page refresh
+
+// Show loading state while Firebase auth initializes
     if (!isAuthReady) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="flex min-h-screen items-center justify-center bg-black/60">
           <div className="text-center">
-            <div className="mb-4 inline-flex size-12 animate-spin rounded-full border-4 border-slate-200 border-t-slate-900"></div>
-            <p className="text-sm font-medium text-slate-600">Loading...</p>
+            <div className="mb-4 inline-flex">
+              <Classic className="size-12 text-black" />
+            </div>
+            <p className="text-sm font-medium text-white">Loading...</p>
           </div>
         </div>
       );
     }
 
+    // Show login/signup routes if the user is not authenticated
     if (!session) {
       return (
         <Routes>
@@ -89,7 +90,8 @@ function App() {
       );
     }
 
-    if (session.onboarding) {
+      // Show onboarding routes if the user has not completed onboarding
+      if (session.onboarding) {
       return (
         <Routes>
           <Route
@@ -104,7 +106,7 @@ function App() {
     }
 
     const user = session.user;
-
+  // Render the main application layout once the user is authenticated and onboarding is complete
     return (
       <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 md:flex-row">
         <Sidebar onLogout={handleLogout} user={user} />

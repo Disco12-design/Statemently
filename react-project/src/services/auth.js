@@ -1,3 +1,4 @@
+
 import emailjs from "@emailjs/browser";
 import {
   browserSessionPersistence,
@@ -12,10 +13,11 @@ import { firebaseAuth } from "../config/firebase";
 const PROFILE_STORAGE_KEY = "statementlyProfiles";
 const SESSION_STORAGE_KEY = "statementlySession";
 
-// --- EmailJS config (read from environment variables) ---
+// EmailJS settings loaded from the environment
 const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || "";
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || "";
-const EMAILJS_CREDENTIALS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_CREDENTIALS_TEMPLATE_ID || "";
+const EMAILJS_CREDENTIALS_TEMPLATE_ID =
+  import.meta.env.VITE_EMAILJS_CREDENTIALS_TEMPLATE_ID || "";
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "";
 
 const readProfiles = () => {
@@ -30,11 +32,11 @@ const writeProfiles = (profiles) => {
   sessionStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profiles));
 };
 
-export const getSharedOnboardingKey = () => import.meta.env.VITE_ONBOARDING_ACCESS_KEY || "";
+export const getSharedOnboardingKey = () =>
+  import.meta.env.VITE_ONBOARDING_ACCESS_KEY || "";
 
-// DEPRECATED: findProfile no longer validates personalAccessKey.
-// Identity is established via Firebase Auth only (verifyIdToken equivalent).
-// This function is kept for backward compatibility but should not be used for authorization.
+// Finds a verified employee profile using their employee ID.
+// Authentication is handled separately through Firebase.
 export const findProfile = (employeeID) =>
   readProfiles().find(
     (profile) =>
@@ -45,11 +47,13 @@ export const findProfile = (employeeID) =>
 const getFirebaseLoginEmail = (employeeID) =>
   `${employeeID.trim().toLowerCase().replace(/[^a-z0-9.-]/g, "-")}@login.statemently.local`;
 
+// Use session persistence so the Firebase login lasts for the current browser session.
 const useSessionPersistence = () =>
   setPersistence(firebaseAuth, browserSessionPersistence);
 
 export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
   await useSessionPersistence();
+
   return createUserWithEmailAndPassword(
     firebaseAuth,
     getFirebaseLoginEmail(employeeID),
@@ -58,10 +62,7 @@ export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
 };
 
 export const authenticateEmployee = async (employeeID, accessKey) => {
-  // SECURITY FIX: Authenticate using Firebase Auth only.
-  // The accessKey is now the Firebase password. Once Firebase verifies it,
-  // we trust the identity. No secondary check against personalAccessKey needed.
-  
+  // Firebase handles the actual login and password verification.
   await useSessionPersistence();
 
   try {
@@ -69,16 +70,14 @@ export const authenticateEmployee = async (employeeID, accessKey) => {
       firebaseAuth,
       getFirebaseLoginEmail(employeeID),
       accessKey,
-    );
+    ); 
   } catch {
-    // No matching Firebase account (wrong credentials, or a profile that
-    // predates Firebase Authentication) — treat as invalid login, not a crash.
+    // Invalid credentials or an account that has not been set up in Firebase.
     return null;
   }
 
-  // Firebase already confirmed this employee's identity.
-  // Return a minimal profile built from the verified Firebase credentials.
-  // No personalAccessKey in the returned profile.
+  // Firebase has confirmed the login, so we can build the basic user profile
+  // from the authenticated account.
   const trimmedEmployeeID = employeeID.trim();
   const currentUser = firebaseAuth.currentUser;
 
@@ -87,27 +86,25 @@ export const authenticateEmployee = async (employeeID, accessKey) => {
     email: currentUser?.email || "",
     emailVerified: currentUser?.emailVerified ?? true,
     name: trimmedEmployeeID,
-    // personalAccessKey intentionally NOT included
   };
 };
 
-// --- Employee ID existence check ---
+// Check whether an employee ID is already registered.
 export const employeeIDExists = (employeeID) =>
   readProfiles().some(
     (profile) =>
       profile.employeeID.toLowerCase() === employeeID.trim().toLowerCase(),
   );
 
-
 export const saveProfile = (profile) => {
   const profiles = readProfiles();
   writeProfiles([...profiles, profile]);
 };
 
-// --- Random key generation (works with or without crypto.randomUUID) ---
-
+// Generates random hexadecimal characters for access keys.
 const generateRandomHex = (byteLength) => {
   const bytes = new Uint8Array(byteLength);
+
   if (crypto?.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
@@ -115,18 +112,20 @@ const generateRandomHex = (byteLength) => {
       bytes[i] = Math.floor(Math.random() * 256);
     }
   }
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
+  return Array.from(bytes, (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 };
 
 export const generatePersonalAccessKey = () =>
   `STA-${generateRandomHex(12).toUpperCase()}`;
 
-// --- Email verification (sign-up step) ---
-
-const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+// Verification codes are valid for 10 minutes.
+const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
 
 export const generateVerificationCode = () =>
-  Math.floor(100000 + Math.random() * 900000).toString(); // 6-digit code
+  Math.floor(100000 + Math.random() * 900000).toString();
 
 export const sendVerificationEmail = async (toEmail, code) => {
   return emailjs.send(
@@ -142,42 +141,44 @@ export const createVerificationChallenge = () => ({
   expiresAt: Date.now() + VERIFICATION_CODE_TTL_MS,
 });
 
-// --- Verification code validation ---
+// Checks that the verification code exists, has not expired,
+// and matches the code entered by the user.
 export const isVerificationCodeValid = (challenge, submittedCode) => {
   if (!challenge) return false;
   if (Date.now() > challenge.expiresAt) return false;
+
   return submittedCode.trim() === challenge.code;
 };
 
-// --- Credentials email (sent once the profile is created, so the user has
-// their employee ID + access key saved in their own inbox for future logins) ---
-
+// Sends the employee their login details after registration.
 export const sendCredentialsEmail = async (toEmail, employeeID, accessKey) => {
   return emailjs.send(
     EMAILJS_SERVICE_ID,
     EMAILJS_CREDENTIALS_TEMPLATE_ID,
-    { to_email: toEmail, employee_id: employeeID, access_key: accessKey },
+    {
+      to_email: toEmail,
+      employee_id: employeeID,
+      access_key: accessKey,
+    },
     { publicKey: EMAILJS_PUBLIC_KEY },
   );
 };
 
-// --- Sessions ---
-
-// Helper function to extract employee ID from Firebase email format
+// Firebase creates login emails in the format:
+// employeeID@login.statemently.local
 const extractEmployeeIDFromEmail = (firebaseEmail) => {
-  // Firebase email format: {employeeID}@login.statemently.local
-  return firebaseEmail?.split('@')[0] || '';
+  return firebaseEmail?.split("@")[0] || "";
 };
 
 export const startSession = (profile) => {
   const session = {
     user: {
       name: profile.name || profile.employeeID,
-      // Note: employeeID and personalAccessKey NOT stored for security reasons
-      // employeeID can be extracted from Firebase email if needed
     },
-    expiresAt: Date.now() + 60 * 60 * 1000, // 1 hour
+    // Keep the app session active for one hour.
+    expiresAt: Date.now() + 60 * 60 * 1000,
   };
+
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   return session;
 };
@@ -188,49 +189,56 @@ export const startOnboardingSession = () => {
   return session;
 };
 
-
 export const getSession = () => {
   try {
-    let session = JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY));
-    
-    // If no session in sessionStorage, check if Firebase has an authenticated user
-    // (handles page refresh scenario where sessionStorage is cleared but Firebase auth persists)
+    let session = JSON.parse(
+      sessionStorage.getItem(SESSION_STORAGE_KEY),
+    );
+
+    // If the app session is missing, use the current Firebase user
+    // to restore it after a page refresh.
     if (!session) {
       const currentUser = firebaseAuth.currentUser;
+
       if (currentUser && currentUser.email) {
-        // Recreate session from Firebase auth state
         session = {
           user: {
             name: extractEmployeeIDFromEmail(currentUser.email),
             employeeID: extractEmployeeIDFromEmail(currentUser.email),
             email: currentUser.email,
           },
-          expiresAt: Date.now() + 60 * 60 * 1000, // 1 hour
+          expiresAt: Date.now() + 60 * 60 * 1000,
         };
-        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+
+        sessionStorage.setItem(
+          SESSION_STORAGE_KEY,
+          JSON.stringify(session),
+        );
+
         return session;
       }
+
       return null;
     }
 
-    // If this is an onboarding session, return it directly
+    // Onboarding sessions do not require Firebase authentication.
     if (session.onboarding) return session;
 
-    // Check if the session has expired
+    // Remove the session if it has passed its expiry time.
     if (session.expiresAt && Date.now() > session.expiresAt) {
       clearSession();
       return null;
     }
 
-    // Tamper detection: Verify Firebase auth is still valid
+    // Make sure the Firebase account is still signed in.
     const currentUser = firebaseAuth.currentUser;
+
     if (!currentUser || !currentUser.email) {
-      // No valid Firebase user, session is invalid
       clearSession();
       return null;
     }
 
-    // Safely return session with employee ID extracted from Firebase email
+    // Always take the employee ID and email from the current Firebase account.
     return {
       ...session,
       user: {
@@ -246,39 +254,34 @@ export const getSession = () => {
 };
 
 export const clearSession = async () => {
-  // SECURITY FIX: Explicit logout with token revocation
-  // 1. Clear client-side session storage
+  // Clear the local session data first.
   sessionStorage.removeItem(SESSION_STORAGE_KEY);
   sessionStorage.removeItem(PROFILE_STORAGE_KEY);
-  
-  // 2. Sign out from Firebase (invalidates current session token)
+
+  // Then sign the user out of Firebase.
   try {
     await signOut(firebaseAuth);
   } catch (err) {
     console.error("Error during Firebase signOut:", err);
-    // Continue even if signOut fails — storage is already cleared
   }
-  
-  // Note: Firebase SDK automatically handles token revocation on signOut.
-  // The refresh token is invalidated, preventing reuse.
-  // On mobile: user must re-authenticate on their next login.
 };
 
-// SECURITY FIX: Helper function to ensure Firebase token is fresh
-// Called before sensitive operations to guard against expired tokens
+// Gets a fresh Firebase ID token before performing operations
+// that require an authenticated user.
 export const ensureValidToken = async () => {
   const user = firebaseAuth.currentUser;
+
   if (!user) return null;
-  
+
   try {
-    // Force token refresh. Firebase SDK caches tokens, but this ensures
-    // we get a fresh one. Expired/revoked tokens will fail here.
+    // Force Firebase to refresh the token instead of using its cached version.
     const idToken = await user.getIdToken(true);
     return idToken;
   } catch (err) {
-    // Token is invalid/expired/revoked — logout the user
+    // If the token cannot be refreshed, end the current session.
     console.error("Token validation failed, clearing session:", err);
     await clearSession();
     return null;
   }
 };
+
