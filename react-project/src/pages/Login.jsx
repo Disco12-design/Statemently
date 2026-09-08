@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { IdCard, KeyRound, Eye, EyeOff } from "lucide-react";
+import { IdCard, KeyRound, Eye, EyeOff, LogIn } from "lucide-react";
 import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
 import loginImage from "../assets/login.jpg";
 import logo from "../assets/converted_images.jpeg";
 
 import {
   authenticateEmployee,
-  getSharedOnboardingKey,
-  startOnboardingSession,
 } from "../services/auth";
 
 function Login({ onLogin }) {
+  const navigate = useNavigate();
   const [employeeID, setEmployeeID] = useState("");
   const [accessKey, setAccessKey] = useState("");
   const [showAccessKey, setShowAccessKey] = useState(false);
@@ -21,6 +21,14 @@ function Login({ onLogin }) {
     event.preventDefault();
 
     setError("");
+
+    if (!employeeID.trim()) {
+      const message = "Please enter your employee ID.";
+
+      setError(message);
+      toast.warning(message);
+      return;
+    }
 
     if (!accessKey.trim()) {
       const message = "Please enter your access key.";
@@ -33,27 +41,6 @@ function Login({ onLogin }) {
     setIsLoading(true);
 
     try {
-      // New user profile setup
-      if (!employeeID.trim()) {
-        if (accessKey.trim() !== getSharedOnboardingKey()) {
-          const message =
-            "That access key is not valid for profile setup.";
-
-          setError(message);
-          toast.error(message);
-          return;
-        }
-
-        startOnboardingSession();
-
-        toast.success(
-          "Access key accepted. Complete your profile."
-        );
-
-        onLogin({ onboarding: true });
-        return;
-      }
-
       // Existing user login
       const profile = await authenticateEmployee(employeeID, accessKey);
 
@@ -112,13 +99,11 @@ function Login({ onLogin }) {
             {/* Heading */}
             <div className="mb-8">
               <h1 className="text-3xl sm:text-4xl font-normal tracking-tight text-slate-900">
-                Welcome to Statemently
+                Welcome Back
               </h1>
 
               <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-md">
-                Sign in to read, analyse and validate bank statements in
-                seconds, across the top 5 South African banks. No more
-                manual line-by-line parsing.
+                Log in with your Employee ID and Access Key to access your dashboard and analyse bank statements across the top 5 South African banks.
               </p>
             </div>
 
@@ -149,7 +134,7 @@ function Login({ onLogin }) {
               </div>
 
               {/* Access key input */}
-              <div className="relative flex items-center rounded-full bg-white border border-slate-200 shadow-sm transition-all focus-within:border-black focus-within:ring-1 focus-within:ring-black">
+              <div className="relative flex items-center rounded-full bg-white border border-[#FBF0F8] shadow-sm transition-all focus-within:border-black focus-within:ring-1 focus-within:ring-black">
                 <div className="pl-4 pr-2 flex items-center text-slate-500">
                   <div className="size-7 rounded-full bg-slate-50 border border-slate-200/70 flex items-center justify-center">
                     <KeyRound className="size-3.5 text-slate-600" />
@@ -203,7 +188,7 @@ function Login({ onLogin }) {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full mt-2 rounded-full bg-black text-white py-3.5 text-sm font-medium hover:bg-slate-800 active:scale-[0.99] transition shadow-sm disabled:bg-slate-400 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full mt-2 rounded-full bg-black text-white py-3.5 text-sm font-medium hover:bg-[#4d4049] active:scale-[0.99] transition shadow-sm disabled:bg-slate-400 cursor-pointer flex items-center justify-center gap-2"
               >
                 {isLoading ? (
                   <span className="inline-flex items-center gap-2">
@@ -224,18 +209,25 @@ function Login({ onLogin }) {
                      
                     </svg>
 
-                    Signing in...
+                    Logging in...
                   </span>
-                ) : employeeID.trim() ? (
-                  "Log In"
                 ) : (
-                  "Start profile setup"
+                  <>
+                    <LogIn className="size-4" />
+                    Log In
+                  </>
                 )}
               </button>
 
-              <p className="text-center text-xs text-slate-500">
-                New users can leave Employee ID blank and continue with
-                the shared onboarding key.
+              <p className="text-center text-xs text-slate-500 mt-4">
+                Don't have an account?{" "}
+                <button
+                  type="button"
+                  onClick={() => navigate("/signup")}
+                  className="font-semibold text-slate-900 hover:text-[#A01A7D] transition"
+                >
+                  Sign up here
+                </button>
               </p>
             </form>
           </div>

@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Reader from "./pages/Reader";
 import History from "./pages/History";
 import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 import Profile from "./pages/profile";
 import {
   clearSession,
@@ -50,6 +51,14 @@ function App() {
     return { success: true };
   };
 
+  const handleSignup = ({ onboarding }) => {
+    if (onboarding) {
+      setSession({ onboarding: true });
+      navigate("/profile", { replace: true });
+      return { success: true };
+    }
+  };
+
   const handleLogout = async () => {
     await clearSession();
     setSession(null);
@@ -74,6 +83,7 @@ function App() {
       return (
         <Routes>
           <Route path="/login" element={<Login onLogin={handleLogin} />} />
+          <Route path="/signup" element={<Signup onSignup={handleSignup} />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       );
