@@ -32,14 +32,18 @@ function Login({ onLogin }) {
     event.preventDefault();
     setError("");
 
-    if (!employeeID.trim()) {
+    // Normalize inputs once
+    const normalizedEmployeeID = employeeID.trim();
+    const normalizedAccessKey = accessKey.trim();
+
+    if (!normalizedEmployeeID) {
       const message = "Please enter your employee ID.";
       setError(message);
       toast.warning(message);
       return;
     }
 
-    if (!accessKey.trim()) {
+    if (!normalizedAccessKey) {
       const message = "Please enter your access key.";
       setError(message);
       toast.warning(message);
@@ -50,8 +54,8 @@ function Login({ onLogin }) {
 
     try {
       const profile = await authenticateEmployee(
-        employeeID,
-        accessKey
+        normalizedEmployeeID,
+        normalizedAccessKey
       );
 
       if (!profile) {
