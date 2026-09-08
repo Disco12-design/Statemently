@@ -45,7 +45,7 @@ function Profile({ onComplete, onCancel }) {
                 Login details
               </p>
               <div className="flex items-center gap-3">
-                <img src={logo_2} alt="Statemently Logo" className="size-8" />
+                <img src={logo_2} alt="AV Thomas & Associates logo" className="size-8" />
               <h2 className="mt-2 text-lg font-semibold">
                 AV Thomas &amp; Associates
               </h2>
