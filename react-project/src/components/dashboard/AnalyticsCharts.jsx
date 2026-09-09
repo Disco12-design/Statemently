@@ -1,4 +1,5 @@
 import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { getBankColorPalette } from "../../utils/bankColors";
 
 const tooltipStyle = {
   backgroundColor: "#0f172a",
@@ -8,15 +9,9 @@ const tooltipStyle = {
   color: "#fff",
 };
 
-const BANK_GRADIENTS = [
-  ["#4f46e5", "#7c3aed"],
-  ["#10b981", "#34d399"],
-  ["#06b6d4", "#22d3ee"],
-  ["#f59e0b", "#fbbf24"],
-  ["#ef4444", "#f87171"],
-];
-
 function AnalyticsCharts({ bankDistribution, transactionTrend }) {
+  // Get brand colors for each bank in the distribution
+  const bankColors = getBankColorPalette(bankDistribution);
   return (
     <section className="border-b border-slate-200 bg-white">
       <div className="p-5 xl:p-8">
@@ -39,14 +34,6 @@ function AnalyticsCharts({ bankDistribution, transactionTrend }) {
 
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
-                <defs>
-                  {BANK_GRADIENTS.map(([from, to], index) => (
-                    <linearGradient key={`bank-${index}`} id={`bank-${index}`} x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor={from} />
-                      <stop offset="100%" stopColor={to} />
-                    </linearGradient>
-                  ))}
-                </defs>
                 <Pie
                   data={bankDistribution}
                   cx="50%"
@@ -60,8 +47,8 @@ function AnalyticsCharts({ bankDistribution, transactionTrend }) {
                   stroke="#f8fafc"
                   strokeWidth={3}
                 >
-                  {BANK_GRADIENTS.map((_, index) => (
-                    <Cell key={`bank-cell-${index}`} fill={`url(#bank-${index})`} />
+                  {bankColors.map((color, index) => (
+                    <Cell key={`bank-cell-${index}`} fill={color} />
                   ))}
                 </Pie>
                 <Tooltip formatter={(value) => `${value}%`} contentStyle={tooltipStyle} />
