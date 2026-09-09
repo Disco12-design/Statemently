@@ -75,7 +75,18 @@ function History() {
         });
   };
 
+  // getHistory() (firestoreStorage.js) always attaches `firestoreId` to
+  // every record — the real Firestore document ID. This is the ONLY
+  // identifier used here: to key the list, to match the selected/previewed
+  // record, and to delete. Reader.jsx and firestoreStorage.js use the same
+  // name for the same reason — one id, one word, everywhere.
   const removeRecord = async (record) => {
+    if (!record.firestoreId) {
+      console.error("Delete error: record has no firestoreId", record);
+      toast.error(`Failed to delete "${record.fileName}"`);
+      return;
+    }
+
     try {
       await deleteHistoryEntry(record.firestoreId);
 
@@ -85,9 +96,7 @@ function History() {
         )
       );
 
-      if (
-        selectedRecord?.firestoreId === record.firestoreId
-      ) {
+      if (selectedRecord?.firestoreId === record.firestoreId) {
         setSelectedRecord(null);
       }
 
@@ -173,7 +182,7 @@ function History() {
               <div className="mt-5 space-y-3 md:hidden">
                 {filteredRecords.map((record) => (
                   <div
-                    key={record.id}
+                    key={record.firestoreId}
                     className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
                     {/* File */}
@@ -281,7 +290,7 @@ function History() {
 
               {/* ================= TABLE ================= */}
               <div className="mt-5 hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <table className="w-full min-w-190 text-left text-sm">
                   <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-3 py-3 font-semibold">
@@ -313,10 +322,10 @@ function History() {
                   <tbody className="divide-y divide-slate-100">
                     {filteredRecords.map((record) => (
                       <tr
-                        key={record.id}
+                        key={record.firestoreId}
                         className="text-slate-700 transition hover:bg-slate-50"
                       >
-                        <td className="max-w-[260px] px-3 py-4">
+                        <td className="max-w-65 px-3 py-4">
                           <p
                             className="truncate font-semibold text-slate-900"
                             title={record.fileName}
@@ -450,10 +459,10 @@ function History() {
                 <iframe
                   title={`PDF preview of ${selectedRecord.fileName}`}
                   src={selectedRecord.fileDataUrl}
-                  className="h-[calc(96vh-70px)] min-h-[400px] w-full bg-slate-100 sm:h-[calc(90vh-80px)]"
+                  className="h-[calc(96vh-70px)] min-h-100 w-full bg-slate-100 sm:h-[calc(90vh-80px)]"
                 />
               ) : (
-                <pre className="h-full max-h-[calc(96vh-70px)] overflow-auto whitespace-pre-wrap break-words bg-slate-950 p-3 text-[11px] leading-5 text-slate-200 sm:max-h-[calc(90vh-80px)] sm:p-5 sm:text-xs sm:leading-6">
+                <pre className="h-full max-h-[calc(96vh-70px)] overflow-auto whitespace-pre-wrap wrap-break-word bg-slate-950 p-3 text-[11px] leading-5 text-slate-200 sm:max-h-[calc(90vh-80px)] sm:p-5 sm:text-xs sm:leading-6">
                   {selectedRecord.previewText ||
                     "No preview was saved for this document."}
                 </pre>

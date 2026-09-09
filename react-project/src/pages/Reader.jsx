@@ -753,23 +753,21 @@ function Reader() {
   }
 
   // --- Store (Firestore) ---
-  const storeTransactions = async (transactionList) => {
-    try {
-      const statementId = `${Date.now()}-${Math.random().toString(36).substring(7)}`
-      await saveProcessedTransactions(statementId, transactionList)
-      return true
-    } catch {
-      throw new Error('Could not save transactions to Firestore.')
-    }
-  }
+  // storeHistoryEntry and storeTransactions now share ONE id: the history
+  // entry is saved first, Firestore's own doc id for it (firestoreId) is
+  // returned, and transactions are saved under that same id. This is what
+  // lets deleteHistoryEntry() remove both the history record and its
+  // transactions together — previously they used two unrelated ids, so
+  // deleting the history entry left the transactions doc orphaned in
+  // Firestore forever.
 
   const storeHistoryEntry = async (analysis, previewText = extractedText) => {
-    if (!selectedFile) return
+    if (!selectedFile) return null
 
     try {
       const fileDataUrl = await readFileAsDataUrl(selectedFile)
 
-      await saveHistoryEntry({
+      const savedEntry = await saveHistoryEntry({
         fileName: selectedFile.name,
         fileType: selectedFile.type === 'application/pdf' ? 'PDF' : selectedFile.name.split('.').pop()?.toUpperCase() || 'FILE',
         fileMimeType: selectedFile.type || '',
@@ -778,8 +776,24 @@ function Reader() {
         previewText: previewText.slice(0, 4000),
         fileDataUrl,
       })
+
+      return savedEntry.firestoreId
     } catch {
       toast.error('Failed to save statement history')
+      return null
+    }
+  }
+
+  const storeTransactions = async (firestoreId, transactionList) => {
+    if (!firestoreId) {
+      throw new Error('Could not save transactions: no firestoreId was returned.')
+    }
+
+    try {
+      await saveProcessedTransactions(firestoreId, transactionList)
+      return true
+    } catch {
+      throw new Error('Could not save transactions to Firestore.')
     }
   }
 
@@ -862,8 +876,10 @@ function Reader() {
 
       setPipelineStep(4)
       setStatus('Saving transactions to Firestore...')
-      await storeTransactions(analysis.transactions)
-      await storeHistoryEntry(analysis, pdfResult.fullText)
+      // History entry saved first so we get one shared Firestore doc id,
+      // then transactions are saved under that same id.
+      const firestoreId = await storeHistoryEntry(analysis, pdfResult.fullText)
+      await storeTransactions(firestoreId, analysis.transactions)
 
       setExportConfirmed(false)
       setCompletedSteps([1, 2, 3, 4])
@@ -915,8 +931,11 @@ function Reader() {
 
       setPipelineStep(4)
       setStatus('Saving transactions to Firestore...')
-      await storeTransactions(analysis.transactions)
-      await storeHistoryEntry(analysis)
+      // saveHistoryEntry reuses the existing doc (matched by fileName), so
+      // this returns the SAME firestoreId as the original processing run —
+      // transactions get overwritten in place under that id, not duplicated.
+      const firestoreId = await storeHistoryEntry(analysis)
+      await storeTransactions(firestoreId, analysis.transactions)
       setCompletedSteps([1, 2, 3, 4])
 
       setPipelineStep(5)

@@ -18,8 +18,7 @@ function AnalyticsCharts({ bankDistribution, transactionTrend }) {
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-bold text-slate-900">Analytics</h2>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-700">+12.4% profit</span>
-            <span className="rounded-full bg-indigo-100 px-2.5 py-1 font-semibold text-[#A01A7D]">This month</span>
+          
           </div>
         </div>
 
