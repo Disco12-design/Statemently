@@ -12,5 +12,6 @@ const firebaseConfig = {
 };
 
 export const firebaseApp = initializeApp(firebaseConfig);
+firebaseApp.automaticDataCollectionEnabled = false; // Disable performance monitoring bug
 export const firebaseAuth = getAuth(firebaseApp);
 export const firebaseDB = getFirestore(firebaseApp);

@@ -53,7 +53,7 @@ function History() {
   }, [query, records]);
 
   const formatDate = (value) => {
-    const date = new Date(value);
+    const date = value?.toDate?.() || new Date(value);
 
     return Number.isNaN(date.getTime())
       ? "Unknown date"
@@ -65,7 +65,7 @@ function History() {
   };
 
   const formatTime = (value) => {
-    const date = new Date(value);
+    const date = value?.toDate?.() || new Date(value);
 
     return Number.isNaN(date.getTime())
       ? "Unknown time"

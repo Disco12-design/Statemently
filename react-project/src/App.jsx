@@ -111,6 +111,7 @@ function App() {
       <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 md:flex-row">
         <Sidebar onLogout={handleLogout} user={user} />
 
+
         <main className="flex-1  md:pb-0 md:pl-28">
           <Routes>
             <Route
