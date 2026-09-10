@@ -58,8 +58,8 @@ function AnalyticsCharts({ bankDistribution, transactionTrend }) {
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900">Transaction Trend</h3>
-              <span className="text-xs font-medium text-emerald-600">Upward trend</span>
+              <h3 className="text-base font-semibold text-slate-900">Transactions </h3>
+              
             </div>
 
             <ResponsiveContainer width="100%" height={300}>

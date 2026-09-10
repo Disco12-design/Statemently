@@ -24,9 +24,9 @@ function RecentStatements({ records, onViewAll, onSelect }) {
           <div className="mt-5 divide-y divide-slate-100">
             {records.slice(0, 5).map((record) => (
               <button
-                key={record.id}
+                key={record.firestoreId}
                 type="button"
-                onClick={onSelect}
+                onClick={() => onSelect(record)}
                 className="flex w-full items-center justify-between gap-4 py-3 text-left hover:bg-slate-50"
               >
                 <span className="min-w-0">
