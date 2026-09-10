@@ -1,131 +1,53 @@
 # 🏦 Statemently
 
-### Your bank statement. Read, understood, analyzed.
+South African bank statement reader and analyzer — upload a PDF, get your transactions broken down and checked, no manual scanning required.
 
-Ever opened a bank statement and thought:
+## Why this exists
 
-**“I'm not going through all of this.”** 😭
+Bank statements are a pain to go through. Every bank formats their PDF differently, so you end up scrolling through pages trying to make sense of debits, credits, and balances by hand. Statemently reads the statement, figures out which bank it's from, and turns it into something you can actually work with.
 
-That's basically why I built **Statemently**.
+## Features
 
-Statemently takes South African bank statements, reads them, analyzes the transactions, checks the numbers, and turns all that boring financial data into something you can actually understand.
+- Upload South African bank statements (PDF)
+- Automatic bank detection
+- Bank-specific analyzers instead of one generic parser
+- Extracts transaction dates, descriptions, debits, credits, balances, and amounts
+- Validates extracted numbers against transaction data to catch mistakes
+- Dashboard with recent statements, analytics, and processing stats
+- History view — search, filter, preview, and delete past statements
+- User authentication with protected routes and per-user statement access
 
-No manually scanning through 20 pages.
+### Currently supported banks
 
-Just **upload → analyze → understand.**
+- Absa
+- Capitec
+- FNB
+- Nedbank
+- Standard Bank
 
----
+## Tech stack
 
-## 👀 See what Statemently does
+**Frontend**
+- React
+- Vite
+- Tailwind CSS
+- React Router
+- Lucide React
+- React Toastify
 
-```text
-📄 Upload your statement
-          ↓
-🔍 Statemently reads it
-          ↓
-🏦 Identifies the bank
-          ↓
-🧠 Analyzes the transactions
-          ↓
-✅ Validates the information
-          ↓
-📊 Gives you the results
-```
+**Backend / Services**
+- Firebase Authentication
+- Firestore
+- Firebase Storage
 
-And yes, it works with different statement formats because apparently every bank decided their PDF needed to look different. 😂
+**Other**
+- JavaScript
+- ESLint
+- npm
 
-### Currently supported
+## How it works
 
-🇿🇦 **Absa**
-🇿🇦 **Capitec**
-🇿🇦 **FNB**
-🇿🇦 **Nedbank**
-🇿🇦 **Standard Bank**
-
----
-
-# ✨ What can you actually do with it?
-
-### 📤 Upload a statement
-
-Drop in your bank statement and choose the bank.
-
-Statemently takes care of the rest.
-
-### 🔎 Analyze transactions
-
-Instead of showing you a giant block of extracted PDF text, Statemently breaks the statement into useful information such as:
-
-* Transaction dates
-* Descriptions
-* Debits
-* Credits
-* Balances
-* Transaction amounts
-
-### 🧮 Check the numbers
-
-The analyzer doesn't just grab random numbers from the PDF.
-
-It uses the transaction data and balances to help determine whether the extracted information makes sense.
-
-### 📊 Understand your statements
-
-The dashboard gives you a quick look at your statement activity instead of making you dig through everything yourself.
-
-### 🗂️ Keep track of your statements
-
-Your previous statements are available in History, where you can search, filter, preview, and delete them.
-
----
-
-# 🎮 The Statemently experience
-
-The goal wasn't to build another boring admin dashboard.
-
-I wanted the application to feel like a workspace where you can actually **do something**.
-
-### Dashboard
-
-You immediately see what's happening.
-
-📄 Recent statements
-📈 Analytics
-🏦 Banks processed
-📊 Processing statistics
-📤 Upload new statements
-
-### Reader
-
-This is where the interesting stuff happens.
-
-Upload a statement and watch it go from:
-
-**PDF → extracted text → transactions → analysis**
-
-### History
-
-Everything you've previously processed in one place.
-
-Search it.
-
-Filter it.
-
-Preview it.
-
-Delete it.
-
-Simple.
-
----
-
-# 🧠 Behind the scenes
-
-This is probably my favourite part of the project.
-
-Different banks don't structure their statements the same way.
-
-So instead of trying to force every statement through one giant parser, Statemently uses **bank-specific analyzers**.
+Every bank structures its statements differently, so instead of one big parser trying to handle all of them, each bank gets its own analyzer:
 
 ```text
                  Statement
@@ -149,116 +71,42 @@ So instead of trying to force every statement through one giant parser, Statemen
                   Results
 ```
 
-That means improving the FNB analyzer doesn't mean I have to rewrite the entire system.
-
----
-
-# 🛠️ Built with
-
-### Frontend
-
-⚛️ React
-⚡ Vite
-🎨 Tailwind CSS
-🧭 React Router
-✨ Lucide React
-🔔 React Toastify
-
-### Backend / Services
-
-🔥 Firebase Authentication
-🗄️ Firestore
-☁️ Firebase Storage
-
-### Other
-
-JavaScript
-ESLint
-npm
-
----
-
-# 🔐 Security matters
-
-Statemently deals with financial documents, so security isn't something I wanted to add at the end.
-
-The project includes:
-
-* Firebase Authentication
-* Protected application routes
-* Firestore security rules
-* Storage security rules
-* User-based statement access
-* Persistent authentication sessions
-* Environment-based Firebase configuration
-
-Financial documents shouldn't just be sitting around where anyone can access them.
+This means fixing or improving the FNB analyzer doesn't touch anything else in the system.
 
 
 
+<!-- TODO: add Firebase environment variable setup (.env keys) -->
 
+## How to use
 
+1. Sign in
+2. Go to the Reader
+3. Upload a statement and select the bank
+4. Watch it go from PDF → extracted text → transactions → analysis
+5. Check the results in your Dashboard or History
 
-# 🗺️ Where I'm taking it next
+## Security
 
-Statemently isn't finished.
+Since this deals with financial documents, security isn't an afterthought:
 
-Some things I'm working towards:
+- Firebase Authentication
+- Protected application routes
+- Firestore security rules
+- Storage security rules
+- User-based statement access
+- Persistent authentication sessions
+- Environment-based Firebase configuration
 
-**🏦 More banks**
+## Roadmap
 
-Support more South African financial institutions.
+- Support more South African banks
+- Better analytics and insights from transaction data
+- Export to CSV, Excel, and PDF
+- Improve OCR for poorly formatted statements
+- Smarter validation to catch suspicious or inconsistent data
+- Better mobile experience
 
-**📊 Better analytics**
+## Project status
 
-More useful insights from transaction data.
+**v1.0.0** — active development. Built for AV Thomas & Associates.
 
-**📥 More exports**
-
-CSV, Excel and PDF reports.
-
-**🧠 Better OCR**
-
-Improve extraction from difficult or poorly formatted statements.
-
-**🔍 Smarter validation**
-
-Catch inconsistencies and suspicious statement data more effectively.
-
-**📱 Better mobile experience**
-
-Because nobody wants to pinch-zoom around a dashboard on their phone. 😂
-
----
-
-# 👨🏽‍💻 Why this project?
-
-Statemently is one of those projects where the UI is only part of the challenge.
-
-The interesting problems are underneath it.
-
-How do you reliably extract transactions from a PDF?
-
-How do you know whether a number is a balance or a transaction?
-
-What happens when the PDF separates columns?
-
-What happens when two banks format the same information completely differently?
-
-Those are the problems I've been working through while building Statemently.
-
-And honestly, that's what makes the project fun.
-
----
-
-# 📌 Project status
-
-**Statemently v1.0.0**
-
-🟢 Active development
-
-Built for **AV Thomas & Associates**.
-
----
-
-### Made with React, Firebase and a lot of debugging. 😅

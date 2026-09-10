@@ -3,9 +3,9 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import dashboardIcon from '../../assets/dashboard.png'
 import historyIcon from '../../assets/history.png'
-import statementIcon from '../../assets/statement.png'
 import exportIcon from '../../assets/logout.png'
 import file from '../../assets/paper.png'
+import logoImage from '../../assets/converted_images.jpeg'
 
 const navigation = [
   { to: '/dashboard', label: 'Dashboard', icon: dashboardIcon },
@@ -13,6 +13,7 @@ const navigation = [
   { to: '/history', label: 'History', icon: historyIcon },
 ]
 
+// Sidebar component for navigation, includes mobile and desktop views
 function Sidebar({ onLogout }) {
   const navigate = useNavigate()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -32,6 +33,7 @@ function Sidebar({ onLogout }) {
     <>
       {/* Mobile Top Bar - Only on small screens */}
       <div className="sticky top-0 z-40 md:hidden">
+
         <div className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm">
           <button
             type="button"
@@ -47,7 +49,14 @@ function Sidebar({ onLogout }) {
             </span>
           </button>
 
-          <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently</p>
+          <div className="flex items-center gap-2">
+            <img
+              src={logoImage}
+              alt="Statemently logo"
+              className="size-7 shrink-0 rounded-md object-cover"
+            />
+            <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently</p>
+          </div>
 
           {/* Balances the hamburger button so the title stays visually centered */}
           <div className="size-10" />
@@ -69,9 +78,12 @@ function Sidebar({ onLogout }) {
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Drawer header - Mobile only: title + close button, mirrors the top bar */}
+        {/* Drawer header - Mobile only: logo + title + close button, mirrors the top bar */}
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-100 px-5 md:hidden">
-          <p className="text-sm font-semibold tracking-tight text-slate-800">Menu</p>
+          <div className="flex items-center gap-2">
+           
+            <p className="text-sm font-semibold tracking-tight text-slate-800">Menu</p>
+          </div>
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(false)}
@@ -83,6 +95,16 @@ function Sidebar({ onLogout }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
+        </div>
+
+        {/* Sidebar header - Desktop/tablet only: logo + title, sits above the nav links */}
+        <div className="hidden h-14 shrink-0 items-center gap-2 border-b border-slate-100 px-5 md:flex">
+          <img
+            src={logoImage}
+            alt="Statemently logo"
+            className="size-8 shrink-0 rounded-md object-cover"
+          />
+          <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently</p>
         </div>
 
         {/* Navigation Links */}
@@ -108,7 +130,7 @@ function Sidebar({ onLogout }) {
             type="button"
             onClick={handleLogout}
             aria-label="Logout"
-            className="flex w-full items-center gap-3 rounded-lg bg-red-100 px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-200 hover:text-red-900 md:py-2.5"
+            className="flex w-full items-center gap-3 rounded-lg bg-red-600 px-3 py-3 text-sm font-medium text-white transition hover:bg-red-200 hover:text-red-900 md:py-2.5"
           >
             <img src={exportIcon} alt="" className="size-5 shrink-0 object-contain" />
             <span>Logout</span>
