@@ -16,7 +16,7 @@ import logo from "../assets/converted_images.jpeg";
 import { Classic } from "../components/loading-ui/classic";
 
 import {
-  getSharedOnboardingKey,
+  verifySharedOnboardingKey,
   startOnboardingSession,
 } from "../services/auth";
 
@@ -43,7 +43,8 @@ function Signup({ onSignup }) {
 
     try {
       // Validate access key for new user profile setup
-      if (accessKey.trim() !== getSharedOnboardingKey()) {
+      const isValidKey = await verifySharedOnboardingKey(accessKey);
+      if (!isValidKey) {
         const message = "That access key is not valid for profile setup.";
         setError(message);
         toast.error(message);

@@ -5,10 +5,11 @@ import dashboardIcon from '../../assets/dashboard.png'
 import historyIcon from '../../assets/history.png'
 import statementIcon from '../../assets/statement.png'
 import exportIcon from '../../assets/logout.png'
+import file from '../../assets/paper.png'
 
 const navigation = [
   { to: '/dashboard', label: 'Dashboard', icon: dashboardIcon },
-  { to: '/reader', label: 'Statements', icon: statementIcon },
+  { to: '/reader', label: 'Statements', icon: file },
   { to: '/history', label: 'History', icon: historyIcon },
 ]
 
@@ -77,6 +78,7 @@ function Sidebar({ onLogout }) {
             aria-label="Close navigation menu"
             className="flex size-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
           >
+            {/* Close icon */}
             <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>

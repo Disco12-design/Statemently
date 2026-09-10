@@ -7,6 +7,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
     
+    // SECURITY FIX: onboarding key lives only as a document ID here (set manually
+    // via Firebase console), never in client code. "get" lets an unauthenticated
+    // client check whether its guess exists; "list"/"write" stay denied so the
+    // real key can never be enumerated or overwritten from the client.
+    match /onboardingKeys/{keyId} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
     // Allow user to read/write only their own data
     // SECURITY FIX: request.auth.uid is verified by Firebase ID token verification
     // This is the sole source of truth for identity — no client-provided fields are trusted

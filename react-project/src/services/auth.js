@@ -8,7 +8,8 @@ import {
   signInWithEmailAndPassword,
   deleteUser,
 } from "firebase/auth";
-import { firebaseAuth } from "../config/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { firebaseAuth, firebaseDB } from "../config/firebase";
 
 const PROFILE_STORAGE_KEY = "statementlyProfiles";
 const SESSION_STORAGE_KEY = "statementlySession";
@@ -32,8 +33,24 @@ const writeProfiles = (profiles) => {
   sessionStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profiles));
 };
 
-export const getSharedOnboardingKey = () =>
-  import.meta.env.VITE_ONBOARDING_ACCESS_KEY || "";
+// SECURITY FIX: the onboarding key is never shipped to the client bundle or
+// read back from Firestore — it only ever exists as a document ID under
+// /onboardingKeys/{key}, set once via the Firebase console. Firestore
+// Security Rules allow "get" (existence check) but deny "list" and "write"
+// from clients, so the guess is verified server-side and the real key is
+// never exposed even when the guess is wrong.
+export const verifySharedOnboardingKey = async (candidateKey) => {
+  const trimmed = String(candidateKey || "").trim();
+  if (!trimmed || trimmed.length > 200) return false;
+
+  try {
+    const snapshot = await getDoc(doc(firebaseDB, "onboardingKeys", trimmed));
+    return snapshot.exists();
+  } catch {
+    // Permission-denied / invalid doc id (e.g. contains "/") means no match
+    return false;
+  }
+};
 
 // Finds a verified employee profile using their employee ID.
 // Authentication is handled separately through Firebase.

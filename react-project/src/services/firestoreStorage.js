@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, writeBatch, query, where, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, writeBatch, query, where, onSnapshot, serverTimestamp } from "firebase/firestore";
 import { firebaseDB, firebaseAuth } from "../config/firebase";
 
 
@@ -47,7 +47,7 @@ export async function saveHistoryEntry(entry) {
 
  
   const fields = {
-    scannedAt: new Date().toISOString(),
+    scannedAt: serverTimestamp(), // firestore.rules requires `timestamp`, not a string
     fileName: String(entry.fileName || '').trim().slice(0, 255), // Max 255 chars
     fileType: String(entry.fileType || '').trim(),
     fileMimeType: String(entry.fileMimeType || '').trim(),
@@ -57,12 +57,8 @@ export async function saveHistoryEntry(entry) {
     fileDataUrl: String(entry.fileDataUrl || '').trim().slice(0, 5 * 1024 * 1024), // Max 5MB
   };
 
-  
-  const existingDocs = await getDocs(
-    query(statementsCol(user.uid), where("fileName", "==", fields.fileName)),
-  );
-  const firestoreId =
-    existingDocs.docs[0]?.id ?? `${Date.now()}-${Math.random().toString(36).substring(7)}`;
+  // Always generate a new unique ID to allow duplicate filenames in history
+  const firestoreId = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
 
   await setDoc(statementDoc(user.uid, firestoreId), fields);
 
@@ -93,7 +89,7 @@ export async function saveProcessedTransactions(firestoreId, transactions) {
 
   await setDoc(transactionsDoc(user.uid, firestoreId), {
     transactions,
-    savedAt: new Date().toISOString(),
+    savedAt: serverTimestamp(), // firestore.rules requires `timestamp`, not a string
   });
 }
 

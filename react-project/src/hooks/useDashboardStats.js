@@ -17,7 +17,7 @@ export function useDashboardStats(records) {
     // Compute transaction trend by day
 
     const trendByDay = records.reduce((counts, record) => {
-      const date = new Date(record.scannedAt);
+      const date = record.scannedAt?.toDate?.() || new Date(record.scannedAt);
       if (Number.isNaN(date.getTime())) return counts;
 
       const key = date.toISOString().slice(0, 10);
