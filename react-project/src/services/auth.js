@@ -1,4 +1,3 @@
-
 import emailjs from "@emailjs/browser";
 import {
   browserSessionPersistence,
@@ -6,276 +5,224 @@ import {
   setPersistence,
   signOut,
   signInWithEmailAndPassword,
-  deleteUser,
 } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { firebaseAuth, firebaseDB } from "../config/firebase";
 
-const PROFILE_STORAGE_KEY = "statementlyProfiles";
-const SESSION_STORAGE_KEY = "statementlySession";
+const PROFILE_KEY = "statementlyProfiles";
+const SESSION_KEY = "statementlySession";
+const SESSION_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-// EmailJS settings loaded from the environment
-const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || "";
-const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || "";
-const EMAILJS_CREDENTIALS_TEMPLATE_ID =
-  import.meta.env.VITE_EMAILJS_CREDENTIALS_TEMPLATE_ID || "";
-const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "";
+const EMAILJS = {
+  serviceId: import.meta.env.VITE_EMAILJS_SERVICE_ID || "",
+  templateId: import.meta.env.VITE_EMAILJS_TEMPLATE_ID || "",
+  credentialsTemplateId: import.meta.env.VITE_EMAILJS_CREDENTIALS_TEMPLATE_ID || "",
+  publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "",
+};
+
+// ---------- local profile storage ----------
 
 const readProfiles = () => {
   try {
-    return JSON.parse(sessionStorage.getItem(PROFILE_STORAGE_KEY)) || [];
+    return JSON.parse(sessionStorage.getItem(PROFILE_KEY)) || [];
   } catch {
     return [];
   }
 };
 
-const writeProfiles = (profiles) => {
-  sessionStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profiles));
-};
+// ---------- local profile writing ----------
+const writeProfiles = (profiles) =>
+  sessionStorage.setItem(PROFILE_KEY, JSON.stringify(profiles));
 
-// SECURITY FIX: the onboarding key is never shipped to the client bundle or
-// read back from Firestore — it only ever exists as a document ID under
-// /onboardingKeys/{key}, set once via the Firebase console. Firestore
-// Security Rules allow "get" (existence check) but deny "list" and "write"
-// from clients, so the guess is verified server-side and the real key is
-// never exposed even when the guess is wrong.
+export const findProfile = (employeeID) =>
+  readProfiles().find(
+    (p) =>
+      p.employeeID.toLowerCase() === employeeID.trim().toLowerCase() &&
+      p.emailVerified,
+  );
+
+export const employeeIDExists = (employeeID) =>
+  readProfiles().some(
+    (p) => p.employeeID.toLowerCase() === employeeID.trim().toLowerCase(),
+  );
+
+export const saveProfile = (profile) => writeProfiles([...readProfiles(), profile]);
+
+// ---------- onboarding key check ----------
+
 export const verifySharedOnboardingKey = async (candidateKey) => {
-  const trimmed = String(candidateKey || "").trim();
-  if (!trimmed || trimmed.length > 200) return false;
+  const key = String(candidateKey || "").trim();
+  if (!key || key.length > 200) return false;
 
   try {
-    const snapshot = await getDoc(doc(firebaseDB, "onboardingKeys", trimmed));
+    const snapshot = await getDoc(doc(firebaseDB, "onboardingKeys", key));
     return snapshot.exists();
   } catch {
-    // Permission-denied / invalid doc id (e.g. contains "/") means no match
-    return false;
+    return false; 
   }
 };
 
-// Finds a verified employee profile using their employee ID.
-// Authentication is handled separately through Firebase.
-export const findProfile = (employeeID) =>
-  readProfiles().find(
-    (profile) =>
-      profile.employeeID.toLowerCase() === employeeID.trim().toLowerCase() &&
-      profile.emailVerified,
-  );
+// ---------- firebase auth ----------
 
-const getFirebaseLoginEmail = (employeeID) =>
+const loginEmailFor = (employeeID) =>
   `${employeeID.trim().toLowerCase().replace(/[^a-z0-9.-]/g, "-")}@login.statemently.local`;
 
-// Use session persistence so the Firebase login lasts for the current browser session.
 const useSessionPersistence = () =>
   setPersistence(firebaseAuth, browserSessionPersistence);
 
 export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
   await useSessionPersistence();
-
   return createUserWithEmailAndPassword(
     firebaseAuth,
-    getFirebaseLoginEmail(employeeID),
+    loginEmailFor(employeeID),
     accessKey,
   );
 };
 
+// ---------- firebase authentication ----------
 export const authenticateEmployee = async (employeeID, accessKey) => {
-  // Firebase handles the actual login and password verification.
   await useSessionPersistence();
 
   try {
-    await signInWithEmailAndPassword(
-      firebaseAuth,
-      getFirebaseLoginEmail(employeeID),
-      accessKey,
-    ); 
+    await signInWithEmailAndPassword(firebaseAuth, loginEmailFor(employeeID), accessKey);
   } catch {
-    // Invalid credentials or an account that has not been set up in Firebase.
-    return null;
+    return null; 
   }
 
-  // Firebase has confirmed the login, so we can build the basic user profile
-  // from the authenticated account.
-  const trimmedEmployeeID = employeeID.trim();
+  const trimmedID = employeeID.trim();
   const currentUser = firebaseAuth.currentUser;
 
   return {
-    employeeID: trimmedEmployeeID,
+    employeeID: trimmedID,
     email: currentUser?.email || "",
     emailVerified: currentUser?.emailVerified ?? true,
-    name: trimmedEmployeeID,
+    name: trimmedID,
   };
 };
 
-// Check whether an employee ID is already registered.
-export const employeeIDExists = (employeeID) =>
-  readProfiles().some(
-    (profile) =>
-      profile.employeeID.toLowerCase() === employeeID.trim().toLowerCase(),
-  );
+// ---------- access keys & verification codes ----------
 
-export const saveProfile = (profile) => {
-  const profiles = readProfiles();
-  writeProfiles([...profiles, profile]);
-};
-
-// Generates random hexadecimal characters for access keys.
-const generateRandomHex = (byteLength) => {
+const randomHex = (byteLength) => {
   const bytes = new Uint8Array(byteLength);
 
   if (crypto?.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < byteLength; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
+    for (let i = 0; i < byteLength; i++) bytes[i] = Math.floor(Math.random() * 256);
   }
 
-  return Array.from(bytes, (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 };
 
-export const generatePersonalAccessKey = () =>
-  `STA-${generateRandomHex(12).toUpperCase()}`;
-
-// Verification codes are valid for 10 minutes.
-const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
+export const generatePersonalAccessKey = () => `STA-${randomHex(12).toUpperCase()}`;
 
 export const generateVerificationCode = () =>
   Math.floor(100000 + Math.random() * 900000).toString();
 
-export const sendVerificationEmail = async (toEmail, code) => {
-  return emailjs.send(
-    EMAILJS_SERVICE_ID,
-    EMAILJS_TEMPLATE_ID,
-    { to_email: toEmail, code },
-    { publicKey: EMAILJS_PUBLIC_KEY },
-  );
-};
-
 export const createVerificationChallenge = () => ({
   code: generateVerificationCode(),
-  expiresAt: Date.now() + VERIFICATION_CODE_TTL_MS,
+  expiresAt: Date.now() + CODE_TTL_MS,
 });
 
-// Checks that the verification code exists, has not expired,
-// and matches the code entered by the user.
-export const isVerificationCodeValid = (challenge, submittedCode) => {
-  if (!challenge) return false;
-  if (Date.now() > challenge.expiresAt) return false;
+// ---------- verification code validation ----------
+export const isVerificationCodeValid = (challenge, submittedCode) =>
+  !!challenge &&
+  Date.now() <= challenge.expiresAt &&
+  submittedCode.trim() === challenge.code;
 
-  return submittedCode.trim() === challenge.code;
-};
+// ---------- emails ----------
 
-// Sends the employee their login details after registration.
-export const sendCredentialsEmail = async (toEmail, employeeID, accessKey) => {
-  return emailjs.send(
-    EMAILJS_SERVICE_ID,
-    EMAILJS_CREDENTIALS_TEMPLATE_ID,
-    {
-      to_email: toEmail,
-      employee_id: employeeID,
-      access_key: accessKey,
-    },
-    { publicKey: EMAILJS_PUBLIC_KEY },
+export const sendVerificationEmail = (toEmail, code) =>
+  emailjs.send(
+    EMAILJS.serviceId,
+    EMAILJS.templateId,
+    { to_email: toEmail, code },
+    { publicKey: EMAILJS.publicKey },
   );
-};
 
-// Firebase creates login emails in the format:
-// employeeID@login.statemently.local
-const extractEmployeeIDFromEmail = (firebaseEmail) => {
-  return firebaseEmail?.split("@")[0] || "";
-};
+export const sendCredentialsEmail = (toEmail, employeeID, accessKey) =>
+  emailjs.send(
+    EMAILJS.serviceId,
+    EMAILJS.credentialsTemplateId,
+    { to_email: toEmail, employee_id: employeeID, access_key: accessKey },
+    { publicKey: EMAILJS.publicKey },
+  );
 
+// ---------- app session ----------
+
+// Firebase login emails look like employeeID@login.statemently.local
+const employeeIDFromEmail = (email) => email?.split("@")[0] || "";
+
+// ---------- session management ----------
 export const startSession = (profile) => {
   const session = {
-    user: {
-      name: profile.name || profile.employeeID,
-    },
-    // Keep the app session active for one hour.
-    expiresAt: Date.now() + 60 * 60 * 1000,
+    user: { name: profile.name || profile.employeeID },
+    expiresAt: Date.now() + SESSION_TTL_MS,
   };
-
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   return session;
 };
 
 export const startOnboardingSession = () => {
   const session = { onboarding: true };
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   return session;
 };
 
+const restoreSessionFromFirebaseUser = () => {
+  const currentUser = firebaseAuth.currentUser;
+  if (!currentUser?.email) return null;
+
+  const employeeID = employeeIDFromEmail(currentUser.email);
+  const session = {
+    user: { name: employeeID, employeeID, email: currentUser.email },
+    expiresAt: Date.now() + SESSION_TTL_MS,
+  };
+
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
+};
+
+// ---------- session restoration ----------
 export const getSession = () => {
+  let session;
+
   try {
-    let session = JSON.parse(
-      sessionStorage.getItem(SESSION_STORAGE_KEY),
-    );
-
-    // If the app session is missing, use the current Firebase user
-    // to restore it after a page refresh.
-    if (!session) {
-      const currentUser = firebaseAuth.currentUser;
-
-      if (currentUser && currentUser.email) {
-        session = {
-          user: {
-            name: extractEmployeeIDFromEmail(currentUser.email),
-            employeeID: extractEmployeeIDFromEmail(currentUser.email),
-            email: currentUser.email,
-          },
-          expiresAt: Date.now() + 60 * 60 * 1000,
-        };
-
-        sessionStorage.setItem(
-          SESSION_STORAGE_KEY,
-          JSON.stringify(session),
-        );
-
-        return session;
-      }
-
-      return null;
-    }
-
-    // Onboarding sessions do not require Firebase authentication.
-    if (session.onboarding) return session;
-
-    // Remove the session if it has passed its expiry time.
-    if (session.expiresAt && Date.now() > session.expiresAt) {
-      clearSession();
-      return null;
-    }
-
-    // Make sure the Firebase account is still signed in.
-    const currentUser = firebaseAuth.currentUser;
-
-    if (!currentUser || !currentUser.email) {
-      clearSession();
-      return null;
-    }
-
-    // Always take the employee ID and email from the current Firebase account.
-    return {
-      ...session,
-      user: {
-        ...session.user,
-        employeeID: extractEmployeeIDFromEmail(currentUser.email),
-        email: currentUser.email,
-      },
-    };
+    session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
   } catch {
     clearSession();
     return null;
   }
+
+  if (!session) return restoreSessionFromFirebaseUser();
+  if (session.onboarding) return session;
+
+  if (session.expiresAt && Date.now() > session.expiresAt) {
+    clearSession();
+    return null;
+  }
+
+  const currentUser = firebaseAuth.currentUser;
+  if (!currentUser?.email) {
+    clearSession();
+    return null;
+  }
+
+  return {
+    ...session,
+    user: {
+      ...session.user,
+      employeeID: employeeIDFromEmail(currentUser.email),
+      email: currentUser.email,
+    },
+  };
 };
 
 export const clearSession = async () => {
-  // Clear the local session data first.
-  sessionStorage.removeItem(SESSION_STORAGE_KEY);
-  sessionStorage.removeItem(PROFILE_STORAGE_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(PROFILE_KEY);
 
-  // Then sign the user out of Firebase.
   try {
     await signOut(firebaseAuth);
   } catch (err) {
@@ -283,22 +230,16 @@ export const clearSession = async () => {
   }
 };
 
-// Gets a fresh Firebase ID token before performing operations
-// that require an authenticated user.
+// Forces a fresh Firebase ID token; clears the session if refresh fails.
 export const ensureValidToken = async () => {
   const user = firebaseAuth.currentUser;
-
   if (!user) return null;
 
   try {
-    // Force Firebase to refresh the token instead of using its cached version.
-    const idToken = await user.getIdToken(true);
-    return idToken;
+    return await user.getIdToken(true);
   } catch (err) {
-    // If the token cannot be refreshed, end the current session.
     console.error("Token validation failed, clearing session:", err);
     await clearSession();
     return null;
   }
 };
-

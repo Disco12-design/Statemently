@@ -204,7 +204,7 @@ function Profile({ onComplete, onCancel }) {
           </span>
         </div>
       </header>
-
+      
       <main className="mx-auto grid max-w-6xl gap-6 px-5 py-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_310px] lg:py-10 xl:px-12">
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="max-w-xl">
@@ -292,7 +292,7 @@ function Profile({ onComplete, onCancel }) {
                     <p className="mt-1 text-xs leading-5 text-slate-500">
                       This will be used as your employee ID when you log in.
                     </p>
-                    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
+                    <div className="mt-3 flex items-center rounded-xl border border-slate-950  bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
                       <UserRound className="size-4 text-slate-400" />
                       <input
                         id="username"
@@ -315,7 +315,7 @@ function Profile({ onComplete, onCancel }) {
                     <p className="mt-1 text-xs leading-5 text-slate-500">
                       We will send your verification code here.
                     </p>
-                    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
+                    <div className="mt-3 flex items-center rounded-xl border border-slate-950 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
                       <Mail className="size-4 text-slate-400" />
                       <input
                         id="email"
