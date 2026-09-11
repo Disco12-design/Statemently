@@ -1,6 +1,6 @@
 # 🏦 Statemently
 
-South African bank statement reader and analyzer — upload a PDF, get your transactions broken down and checked, no manual scanning required.
+South African bank statement reader and analyzer upload a PDF, get your transactions broken down and checked, no manual scanning required.
 
 ## Why this exists
 
@@ -14,7 +14,7 @@ Bank statements are a pain to go through. Every bank formats their PDF different
 - Extracts transaction dates, descriptions, debits, credits, balances, and amounts
 - Validates extracted numbers against transaction data to catch mistakes
 - Dashboard with recent statements, analytics, and processing stats
-- History view — search, filter, preview, and delete past statements
+- History view  search, filter, preview, and delete past statements
 - User authentication with protected routes and per-user statement access
 
 ### Currently supported banks
