@@ -48,6 +48,10 @@ function readFileAsDataUrl(file) {
   })
 }
 
+// --- Upload limits ---
+const MAX_FILE_SIZE_MB = 20
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+
 // --- Supported banks ---
 const BANKS = [
   { id: 'fnb', name: 'FNB' },
@@ -674,6 +678,10 @@ function Reader() {
     const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf')
     if (!isPdf) throw new Error('The selected file is not a PDF.')
 
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      throw new Error(`This PDF is larger than the ${MAX_FILE_SIZE_MB} MB upload limit.`)
+    }
+
     setStatus('Loading PDF engine...')
     const pdfjsLib = await getPdfJs()
 
@@ -806,6 +814,16 @@ function Reader() {
     if (!isPdf) {
       setError('Please select a PDF file.')
       toast.error('Please select a PDF file.')
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      const sizeMb = (file.size / 1024 / 1024).toFixed(2)
+      const message = `"${file.name}" is ${sizeMb} MB. The maximum upload size is ${MAX_FILE_SIZE_MB} MB.`
+      setError(message)
+      toast.error(message)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
@@ -835,6 +853,12 @@ function Reader() {
     if (!selectedBank) {
       setError('Please select a bank first.')
       toast.warn('Please select a bank before reading the PDF.')
+      return
+    }
+    if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
+      const message = `This PDF is larger than the ${MAX_FILE_SIZE_MB} MB upload limit. Please choose a smaller file.`
+      setError(message)
+      toast.error(message)
       return
     }
 
@@ -1210,6 +1234,7 @@ function Reader() {
                   </div>
                   <h3 className="mt-4 text-sm font-semibold text-slate-800">Upload a PDF bank statement</h3>
                   <p className="mt-1 text-xs text-slate-500">FNB, Capitec, Standard Bank, Absa or Nedbank</p>
+       
                 </>
               )}
 
@@ -1229,6 +1254,10 @@ function Reader() {
                 <Upload size={16} />
                 {previewUrl ? 'Choose another PDF' : 'Choose PDF'}
               </button>
+
+              {!previewUrl && (
+                <p className="mt-2 text-[11px] text-slate-400">Max upload size: {MAX_FILE_SIZE_MB} MB</p>
+              )}
             </div>
 
             {/* SELECTED FILE */}
@@ -1241,7 +1270,7 @@ function Reader() {
 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-800">{selectedFile.name}</p>
-                    <p className="mt-1 text-xs text-slate-500">{fileSize} MB</p>
+                    <p className="mt-1 text-xs text-slate-500">{fileSize} MB of {MAX_FILE_SIZE_MB} MB max</p>
                   </div>
 
                   <button
