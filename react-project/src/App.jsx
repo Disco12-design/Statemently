@@ -9,7 +9,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Profile from "./pages/profile";
 import { Classic } from "./components/loading-ui/classic";
-import { clearSession, getSession, startSession } from "./services/auth";
+import { clearSession, findProfile, employeeIDFromEmail } from "./services/auth";
 import { firebaseAuth } from "./config/firebase";
 
 function App() {
@@ -18,39 +18,81 @@ function App() {
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [justLoggedIn, setJustLoggedIn] = useState(false);
 
-  // SECURITY FIX: Wait for Firebase auth to initialize before restoring session
+  // Firebase is now the ONLY source of truth for session state.
+  // Every time Firebase's auth state changes (login, logout, token
+  // refresh, tab reopened) this rebuilds `session` from scratch —
+  // nothing is ever read from or written to browser storage.
   useEffect(() => {
-    const unsubscribe = firebaseAuth.onAuthStateChanged(() => {
-      // Firebase has finished initializing — now safe to restore session
-      const restoredSession = getSession();
-      setSession(restoredSession);
+    const unsubscribe = firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+      if (!firebaseUser) {
+        // Nobody signed in.
+        setSession(null);
+        setIsAuthReady(true);
+        return;
+      }
+
+      if (firebaseUser.isAnonymous) {
+        // Temporary onboarding account — access key accepted, but the
+        // employee hasn't finished setting up their profile yet.
+        setSession({ onboarding: true });
+        setIsAuthReady(true);
+        return;
+      }
+
+      // A real employee account is signed in — fetch their saved profile.
+      const employeeID = employeeIDFromEmail(firebaseUser.email);
+      const profile = await findProfile(employeeID);
+
+      setSession(
+        profile
+          ? {
+              user: {
+                name: profile.name || profile.employeeID,
+                employeeID: profile.employeeID,
+                email: firebaseUser.email,
+              },
+            }
+          : { onboarding: true } // safety net: signed in but no profile doc saved
+      );
       setIsAuthReady(true);
     });
 
     return unsubscribe;
   }, []);
 
-  // Handle user login and update session state accordingly
-  const handleLogin = ({ onboarding, profile }) => {
+  // Called after a successful login, or after Signup.jsx starts
+  // onboarding. Firebase already updated its own auth state by this
+  // point (onAuthStateChanged above will fire on its own), so this
+  // just needs to send the user to the right screen.
+  const handleLogin = ({ onboarding, profile } = {}) => {
     if (onboarding) {
-      setSession({ onboarding: true });
       navigate("/profile", { replace: true });
       return { success: true };
     }
 
-    // SECURITY FIX: Ensure that onboarding flow is handled before starting a new session
-    const authenticatedSession = startSession(profile);
-    setSession(authenticatedSession);
+    // Linking the anonymous onboarding account to a real email/password
+    // account does NOT fire onAuthStateChanged (the user stays "signed
+    // in" the whole time from Firebase's point of view). So instead of
+    // waiting for an event that will never come, update the session
+    // directly from the profile we already have in hand.
+    if (profile) {
+      setSession({
+        user: {
+          name: profile.name || profile.employeeID,
+          employeeID: profile.employeeID,
+          email: profile.email,
+        },
+      });
+    }
+
     setJustLoggedIn(true);
     navigate("/dashboard", { replace: true });
-
     return { success: true };
   };
 
-  // Handle user signup and update session state accordingly
+  // Called after a valid access key is accepted on the Signup screen.
   const handleSignup = ({ onboarding }) => {
     if (onboarding) {
-      setSession({ onboarding: true });
       navigate("/profile", { replace: true });
       return { success: true };
     }
@@ -64,8 +106,7 @@ function App() {
   };
 
   const renderContent = () => {
-
-// Show loading state while Firebase auth initializes
+    // Show loading state while Firebase auth initializes
     if (!isAuthReady) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-black/60">
@@ -90,14 +131,14 @@ function App() {
       );
     }
 
-      // Show onboarding routes if the user has not completed onboarding
-      if (session.onboarding) {
+    // Show onboarding routes if the user has not completed onboarding
+    if (session.onboarding) {
       return (
         <Routes>
           <Route
             path="/profile"
             element={
-              <Profile onComplete={handleLogin} onCancel={handleLogout} />
+              <Profile session={session} onComplete={handleLogin} onCancel={handleLogout} />
             }
           />
           <Route path="*" element={<Navigate to="/profile" replace />} />
@@ -106,11 +147,10 @@ function App() {
     }
 
     const user = session.user;
-  // Render the main application layout once the user is authenticated and onboarding is complete
+    // Render the main application layout once the user is authenticated and onboarding is complete
     return (
       <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 md:flex-row">
         <Sidebar onLogout={handleLogout} user={user} />
-
 
         <main className="flex-1  md:pb-0 md:pl-28">
           <Routes>
@@ -126,7 +166,10 @@ function App() {
             />
             <Route path="/reader" element={<Reader />} />
             <Route path="/history" element={<History />} />
-            <Route path="/profile" element={<Profile />} />
+            <Route
+              path="/profile"
+              element={<Profile session={session} onCancel={handleLogout} />}
+            />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>

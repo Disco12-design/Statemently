@@ -58,15 +58,6 @@ function Login({ onLogin }) {
         normalizedAccessKey
       );
 
-      if (!profile) {
-        const message =
-          "Invalid employee ID or access key.";
-
-        setError(message);
-        toast.error(message);
-        return;
-      }
-
       const result = await onLogin({ profile });
 
       if (!result?.success) {
@@ -81,8 +72,13 @@ function Login({ onLogin }) {
     } catch (err) {
       console.error("Login failed:", err);
 
-      const message =
-        "Something went wrong. Please try again.";
+      let message = "Invalid employee ID or access key.";
+
+      if (err.code === "auth/too-many-requests") {
+        message = "Too many failed attempts. Please wait a few minutes before trying again.";
+      } else if (err.code === "auth/network-request-failed") {
+        message = "Network error. Check your connection and try again.";
+      }
 
       setError(message);
       toast.error(message);

@@ -17,7 +17,7 @@ import { Classic } from "../components/loading-ui/classic";
 
 import {
   verifySharedOnboardingKey,
-  startOnboardingSession,
+  beginOnboarding,
 } from "../services/auth";
 
 function Signup({ onSignup }) {
@@ -51,7 +51,9 @@ function Signup({ onSignup }) {
         return;
       }
 
-      startOnboardingSession();
+      // Starts a temporary Firebase session so onboarding progress
+      // survives a page refresh, without touching browser storage.
+      await beginOnboarding();
 
       toast.success("Access key accepted. Complete your profile.");
 
@@ -59,7 +61,14 @@ function Signup({ onSignup }) {
     } catch (err) {
       console.error("Signup failed:", err);
 
-      const message = "Something went wrong. Please try again.";
+      let message = "Something went wrong. Please try again.";
+
+      if (err.code === "auth/too-many-requests") {
+        message = "Too many attempts. Please wait a few minutes before trying again.";
+      } else if (err.code === "auth/network-request-failed") {
+        message = "Network error. Check your connection and try again.";
+      }
+
       setError(message);
       toast.error(message);
     } finally {

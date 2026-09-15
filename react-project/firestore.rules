@@ -16,6 +16,21 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // SECURITY FIX: employee directory, keyed by the synthetic login email
+    // (never the access key). "get" lets the signup form check if an
+    // employeeID is taken; "create" only succeeds for the account that
+    // owns that exact login email, so no one can claim another employee's
+    // entry. Profiles are immutable from the client once created.
+    match /profiles/{loginEmail} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        request.auth.token.email == loginEmail &&
+        request.resource.data.employeeID is string &&
+        request.resource.data.email is string;
+      allow update, delete: if false;
+    }
+
     // Allow user to read/write only their own data
     // SECURITY FIX: request.auth.uid is verified by Firebase ID token verification
     // This is the sole source of truth for identity — no client-provided fields are trusted

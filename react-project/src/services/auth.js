@@ -5,13 +5,13 @@ import {
   setPersistence,
   signOut,
   signInWithEmailAndPassword,
+  signInAnonymously,
+  linkWithCredential,
+  EmailAuthProvider,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { firebaseAuth, firebaseDB } from "../config/firebase";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { firebaseAuth, firebaseDB, PROFILES_COLLECTION } from "../config/firebase";
 
-const PROFILE_KEY = "statementlyProfiles";
-const SESSION_KEY = "statementlySession";
-const SESSION_TTL_MS = 60 * 60 * 1000; // 1 hour
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 const EMAILJS = {
@@ -21,33 +21,48 @@ const EMAILJS = {
   publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "",
 };
 
-// ---------- local profile storage ----------
+// ---------- helpers ----------
 
-const readProfiles = () => {
+// Firebase login emails look like employeeID@login.statemently.local
+const loginEmailFor = (employeeID) =>
+  `${employeeID.trim().toLowerCase().replace(/[^a-z0-9.-]/g, "-")}@login.statemently.local`;
+
+export const employeeIDFromEmail = (email) => email?.split("@")[0] || "";
+
+// Profile documents are keyed by the full login email (not just the
+// employee ID) because the Firestore security rules check
+// `request.auth.token.email == loginEmail` on the document ID itself.
+const profileDocRef = (employeeID) =>
+  doc(firebaseDB, PROFILES_COLLECTION, loginEmailFor(employeeID));
+
+// ---------- Firestore profile storage (replaces the old sessionStorage array) ----------
+
+export const findProfile = async (employeeID) => {
   try {
-    return JSON.parse(sessionStorage.getItem(PROFILE_KEY)) || [];
-  } catch {
-    return [];
+    const snapshot = await getDoc(profileDocRef(employeeID));
+    if (!snapshot.exists()) return null;
+
+    const data = snapshot.data();
+    return data.emailVerified ? data : null;
+  } catch (err) {
+    console.error("Failed to look up profile:", err);
+    return null;
   }
 };
 
-// ---------- local profile writing ----------
-const writeProfiles = (profiles) =>
-  sessionStorage.setItem(PROFILE_KEY, JSON.stringify(profiles));
+export const employeeIDExists = async (employeeID) => {
+  try {
+    const snapshot = await getDoc(profileDocRef(employeeID));
+    return snapshot.exists();
+  } catch (err) {
+    console.error("Failed to check employee ID:", err);
+    return false;
+  }
+};
 
-export const findProfile = (employeeID) =>
-  readProfiles().find(
-    (p) =>
-      p.employeeID.toLowerCase() === employeeID.trim().toLowerCase() &&
-      p.emailVerified,
-  );
-
-export const employeeIDExists = (employeeID) =>
-  readProfiles().some(
-    (p) => p.employeeID.toLowerCase() === employeeID.trim().toLowerCase(),
-  );
-
-export const saveProfile = (profile) => writeProfiles([...readProfiles(), profile]);
+export const saveProfile = async (profile) => {
+  await setDoc(profileDocRef(profile.employeeID), profile);
+};
 
 // ---------- onboarding key check ----------
 
@@ -59,36 +74,56 @@ export const verifySharedOnboardingKey = async (candidateKey) => {
     const snapshot = await getDoc(doc(firebaseDB, "onboardingKeys", key));
     return snapshot.exists();
   } catch {
-    return false; 
+    return false;
   }
 };
 
 // ---------- firebase auth ----------
 
-const loginEmailFor = (employeeID) =>
-  `${employeeID.trim().toLowerCase().replace(/[^a-z0-9.-]/g, "-")}@login.statemently.local`;
-
 const useSessionPersistence = () =>
   setPersistence(firebaseAuth, browserSessionPersistence);
 
+// Starts a temporary, nameless Firebase session for someone who has just
+// entered a valid access key but hasn't chosen a username/password yet.
+// This is what makes onboarding progress "known" to Firebase without us
+// having to store anything in the browser ourselves.
+export const beginOnboarding = async () => {
+  await useSessionPersistence();
+  return signInAnonymously(firebaseAuth);
+};
+
+// Turns the temporary onboarding account into a real employee account,
+// keeping the same Firebase UID (so nothing about the session is lost).
+// Falls back to creating a brand-new account if there's no anonymous
+// session in progress for some reason.
 export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
   await useSessionPersistence();
-  return createUserWithEmailAndPassword(
-    firebaseAuth,
-    loginEmailFor(employeeID),
-    accessKey,
-  );
+
+  const email = loginEmailFor(employeeID);
+  const currentUser = firebaseAuth.currentUser;
+
+  const result = currentUser?.isAnonymous
+    ? await linkWithCredential(currentUser, EmailAuthProvider.credential(email, accessKey))
+    : await createUserWithEmailAndPassword(firebaseAuth, email, accessKey);
+
+  // Force-refresh the ID token so it reflects the new email address
+  // immediately. Without this, the very next Firestore write (saving the
+  // profile) can be rejected because the cached token still looks
+  // "anonymous" to the security rules.
+  await firebaseAuth.currentUser.getIdToken(true);
+
+  return result;
 };
 
 // ---------- firebase authentication ----------
+// Note: this intentionally lets errors propagate (instead of catching
+// them) so the calling UI can tell the difference between "wrong
+// credentials" and "too many attempts" (Firebase's own built-in,
+// server-side rate limiting) and show the right message for each.
 export const authenticateEmployee = async (employeeID, accessKey) => {
   await useSessionPersistence();
 
-  try {
-    await signInWithEmailAndPassword(firebaseAuth, loginEmailFor(employeeID), accessKey);
-  } catch {
-    return null; 
-  }
+  await signInWithEmailAndPassword(firebaseAuth, loginEmailFor(employeeID), accessKey);
 
   const trimmedID = employeeID.trim();
   const currentUser = firebaseAuth.currentUser;
@@ -149,80 +184,14 @@ export const sendCredentialsEmail = (toEmail, employeeID, accessKey) =>
     { publicKey: EMAILJS.publicKey },
   );
 
-// ---------- app session ----------
+// ---------- session ----------
+// There is no more custom session object or sessionStorage. Firebase
+// Auth's own state (firebaseAuth.currentUser) IS the session. App.jsx
+// listens to onAuthStateChanged and rebuilds what it needs from there
+// and from Firestore (see findProfile above).
 
-// Firebase login emails look like employeeID@login.statemently.local
-const employeeIDFromEmail = (email) => email?.split("@")[0] || "";
-
-// ---------- session management ----------
-export const startSession = (profile) => {
-  const session = {
-    user: { name: profile.name || profile.employeeID },
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
-};
-
-export const startOnboardingSession = () => {
-  const session = { onboarding: true };
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
-};
-
-const restoreSessionFromFirebaseUser = () => {
-  const currentUser = firebaseAuth.currentUser;
-  if (!currentUser?.email) return null;
-
-  const employeeID = employeeIDFromEmail(currentUser.email);
-  const session = {
-    user: { name: employeeID, employeeID, email: currentUser.email },
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  };
-
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
-};
-
-// ---------- session restoration ----------
-export const getSession = () => {
-  let session;
-
-  try {
-    session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
-  } catch {
-    clearSession();
-    return null;
-  }
-
-  if (!session) return restoreSessionFromFirebaseUser();
-  if (session.onboarding) return session;
-
-  if (session.expiresAt && Date.now() > session.expiresAt) {
-    clearSession();
-    return null;
-  }
-
-  const currentUser = firebaseAuth.currentUser;
-  if (!currentUser?.email) {
-    clearSession();
-    return null;
-  }
-
-  return {
-    ...session,
-    user: {
-      ...session.user,
-      employeeID: employeeIDFromEmail(currentUser.email),
-      email: currentUser.email,
-    },
-  };
-};
-
+// Signs the user out completely. Nothing else needs cleaning up.
 export const clearSession = async () => {
-  sessionStorage.removeItem(SESSION_KEY);
-  sessionStorage.removeItem(PROFILE_KEY);
-
   try {
     await signOut(firebaseAuth);
   } catch (err) {

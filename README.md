@@ -3,7 +3,6 @@
 South African bank statement reader and analyzer upload a PDF, get your transactions broken down and checked, no manual scanning required.
 
 ## Why this exists
-
 Bank statements are a pain to go through. Every bank formats their PDF differently, so you end up scrolling through pages trying to make sense of debits, credits, and balances by hand. Statemently reads the statement, figures out which bank it's from, and turns it into something you can actually work with.
 
 ## Features

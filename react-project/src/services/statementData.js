@@ -1,4 +1,4 @@
-import absaLogo from '../assets/images/absa.png'
+ import absaLogo from '../assets/images/absa.png'
 import capitecLogo from '../assets/images/capitic.png'
 import fnbLogo from '../assets/images/fnb.png'
 import nedbankLogo from '../assets/images/netbank.png'
