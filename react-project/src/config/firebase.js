@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
 	apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,6 +16,8 @@ export const firebaseApp = initializeApp(firebaseConfig);
 firebaseApp.automaticDataCollectionEnabled = false; // Disable performance monitoring bug
 export const firebaseAuth = getAuth(firebaseApp);
 export const firebaseDB = getFirestore(firebaseApp);
+export const firebaseStorage = getStorage(firebaseApp);
 
-
+// All employee profile documents live in this Firestore collection,
+// one document per employee, keyed by their (lowercased) employee ID.
 export const PROFILES_COLLECTION = "profiles";

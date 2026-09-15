@@ -53,8 +53,8 @@ export async function saveHistoryEntry(entry) {
     fileMimeType: String(entry.fileMimeType || '').trim(),
     bank: String(entry.bank || '').trim(),
     transactionCount: Number(entry.transactionCount) || 0,
-    previewText: sanitizeText(String(entry.previewText || '').trim()).slice(0, 4000), // Max 4000 chars, sanitized
-    fileDataUrl: String(entry.fileDataUrl || '').trim().slice(0, 5 * 1024 * 1024), // Max 5MB
+    previewText: sanitizeText(String(entry.previewText || '').trim()).slice(0, 4000), // Max 4000 chars, 
+    fileDataUrl: String(entry.fileDataUrl || '').trim().slice(0, 1 * 1024 * 1024), // Max 1MB
   };
 
   // Always generate a new unique ID to allow duplicate filenames in history

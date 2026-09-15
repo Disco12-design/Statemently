@@ -39,17 +39,8 @@ function getExcelJS() {
   return exceljsPromise
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('Could not save the PDF preview.'))
-    reader.readAsDataURL(file)
-  })
-}
-
 // --- Upload limits ---
-const MAX_FILE_SIZE_MB = 20
+const MAX_FILE_SIZE_MB = 1
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 // --- Supported banks ---
@@ -769,20 +760,19 @@ function Reader() {
   // deleting the history entry left the transactions doc orphaned in
   // Firestore forever.
 
-  const storeHistoryEntry = async (analysis, previewText = extractedText) => {
+  const storeHistoryEntry = async (analysis) => {
     if (!selectedFile) return null
 
     try {
-      const fileDataUrl = await readFileAsDataUrl(selectedFile)
-
+      // Privacy: only save statement metadata. The original PDF and
+      // extracted statement text stay in the browser and are not sent to
+      // Firestore.
       const savedEntry = await saveHistoryEntry({
         fileName: selectedFile.name,
         fileType: selectedFile.type === 'application/pdf' ? 'PDF' : selectedFile.name.split('.').pop()?.toUpperCase() || 'FILE',
         fileMimeType: selectedFile.type || '',
         bank: getBankName(analysis.bank),
         transactionCount: analysis.transactions.length,
-        previewText: previewText.slice(0, 4000),
-        fileDataUrl,
       })
 
       return savedEntry.firestoreId
@@ -902,7 +892,7 @@ function Reader() {
       setStatus('Saving transactions to Firestore...')
       // History entry saved first so we get one shared Firestore doc id,
       // then transactions are saved under that same id.
-      const firestoreId = await storeHistoryEntry(analysis, pdfResult.fullText)
+      const firestoreId = await storeHistoryEntry(analysis)
       await storeTransactions(firestoreId, analysis.transactions)
 
       setExportConfirmed(false)
@@ -955,9 +945,9 @@ function Reader() {
 
       setPipelineStep(4)
       setStatus('Saving transactions to Firestore...')
-      // saveHistoryEntry reuses the existing doc (matched by fileName), so
-      // this returns the SAME firestoreId as the original processing run —
-      // transactions get overwritten in place under that id, not duplicated.
+      // A re-analysis creates a new history entry with a new ID. This keeps
+      // each analysis as its own history record and avoids matching records
+      // by filename.
       const firestoreId = await storeHistoryEntry(analysis)
       await storeTransactions(firestoreId, analysis.transactions)
       setCompletedSteps([1, 2, 3, 4])
