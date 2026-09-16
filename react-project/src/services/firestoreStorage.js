@@ -2,10 +2,7 @@ import { collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from 
 import { firebaseDB, firebaseAuth } from "../config/firebase";
 
 
-// Firestore collection and document references for statements.
-// NOTE: Transactions (dates, amounts, descriptions, balances) are never
-// sent to Firestore. They stay in browser state only (see Reader.jsx) and
-// are exported directly to CSV/Excel client-side.
+// Firestore collection and document references for user statements.
 const statementsCol = (uid) => collection(firebaseDB, "users", uid, "statements");
 const statementDoc = (uid, firestoreId) => doc(firebaseDB, "users", uid, "statements", firestoreId);
 
@@ -19,7 +16,7 @@ function requireUser() {
   return user;
 }
 
-
+// ---------- history management ----------
 export function getHistory(callback) {
   const user = firebaseAuth.currentUser;
   if (!user) {
@@ -27,6 +24,7 @@ export function getHistory(callback) {
     return () => {};
   }
 
+  // If the user is authenticated, we proceed to listen to their statements collection.
   return onSnapshot(
     statementsCol(user.uid),
     (snapshot) => callback(snapshot.docs.map((d) => ({ ...d.data(), firestoreId: d.id }))),

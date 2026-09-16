@@ -18,6 +18,4 @@ export const firebaseAuth = getAuth(firebaseApp);
 export const firebaseDB = getFirestore(firebaseApp);
 export const firebaseStorage = getStorage(firebaseApp);
 
-// All employee profile documents live in this Firestore collection,
-// one document per employee, keyed by their (lowercased) employee ID.
-export const PROFILES_COLLECTION = "profiles";
+

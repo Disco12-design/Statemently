@@ -92,10 +92,7 @@ export const beginOnboarding = async () => {
   return signInAnonymously(firebaseAuth);
 };
 
-// Turns the temporary onboarding account into a real employee account,
-// keeping the same Firebase UID (so nothing about the session is lost).
-// Falls back to creating a brand-new account if there's no anonymous
-// session in progress for some reason.
+// Creates a new Firebase employee account, linking it to the current anonymous session if one exists.
 export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
   await useSessionPersistence();
 
@@ -106,20 +103,12 @@ export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
     ? await linkWithCredential(currentUser, EmailAuthProvider.credential(email, accessKey))
     : await createUserWithEmailAndPassword(firebaseAuth, email, accessKey);
 
-  // Force-refresh the ID token so it reflects the new email address
-  // immediately. Without this, the very next Firestore write (saving the
-  // profile) can be rejected because the cached token still looks
-  // "anonymous" to the security rules.
   await firebaseAuth.currentUser.getIdToken(true);
 
   return result;
 };
 
 // ---------- firebase authentication ----------
-// Note: this intentionally lets errors propagate (instead of catching
-// them) so the calling UI can tell the difference between "wrong
-// credentials" and "too many attempts" (Firebase's own built-in,
-// server-side rate limiting) and show the right message for each.
 export const authenticateEmployee = async (employeeID, accessKey) => {
   await useSessionPersistence();
 
@@ -167,7 +156,6 @@ export const isVerificationCodeValid = (challenge, submittedCode) =>
   submittedCode.trim() === challenge.code;
 
 // ---------- emails ----------
-
 export const sendVerificationEmail = (toEmail, code) =>
   emailjs.send(
     EMAILJS.serviceId,
@@ -176,6 +164,7 @@ export const sendVerificationEmail = (toEmail, code) =>
     { publicKey: EMAILJS.publicKey },
   );
 
+  // Sends an email containing the employee's credentials (employee ID and access key).
 export const sendCredentialsEmail = (toEmail, employeeID, accessKey) =>
   emailjs.send(
     EMAILJS.serviceId,
@@ -185,12 +174,7 @@ export const sendCredentialsEmail = (toEmail, employeeID, accessKey) =>
   );
 
 // ---------- session ----------
-// There is no more custom session object or sessionStorage. Firebase
-// Auth's own state (firebaseAuth.currentUser) IS the session. App.jsx
-// listens to onAuthStateChanged and rebuilds what it needs from there
-// and from Firestore (see findProfile above).
 
-// Signs the user out completely. Nothing else needs cleaning up.
 export const clearSession = async () => {
   try {
     await signOut(firebaseAuth);
