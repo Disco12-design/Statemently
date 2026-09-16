@@ -4,7 +4,7 @@ import { analyzeCapitec } from '../services/bankAnalyzers/capitacAnalyses'
 import { analyzeFnb } from '../services/bankAnalyzers/fnbAnalyses'
 import { analyzeAbsa } from '../services/bankAnalyzers/absaAnalyses'
 import { analyzeNedbank } from '../services/bankAnalyzers/netbankAnalyses'
-import { saveHistoryEntry, saveProcessedTransactions } from '../services/firestoreStorage'
+import { saveHistoryEntry } from '../services/firestoreStorage'
 import { analyzeStandardBusiness } from '../services/BusinessAnalyzers/standardBusinessAnalyzer'
 import { toast } from 'react-toastify'
 import {
@@ -631,7 +631,7 @@ const PIPELINE_STEPS = [
   { number: '1', title: 'Read PDF', description: 'Extract text' },
   { number: '2', title: 'Analyze', description: 'Find transactions' },
   { number: '3', title: 'Validate', description: 'Check data' },
-  { number: '4', title: 'Store', description: 'Save to Firestore' },
+  { number: '4', title: 'Store', description: 'Save summary record' },
   { number: '5', title: 'Export', description: 'Generate CSV / Excel' },
 ]
 
@@ -752,21 +752,17 @@ function Reader() {
   }
 
   // --- Store (Firestore) ---
-  // storeHistoryEntry and storeTransactions now share ONE id: the history
-  // entry is saved first, Firestore's own doc id for it (firestoreId) is
-  // returned, and transactions are saved under that same id. This is what
-  // lets deleteHistoryEntry() remove both the history record and its
-  // transactions together — previously they used two unrelated ids, so
-  // deleting the history entry left the transactions doc orphaned in
-  // Firestore forever.
+  // Only lightweight metadata is ever sent to Firestore: filename, bank,
+  // transaction count, and a timestamp. The extracted PDF text and the
+  // full transaction list (dates, descriptions, debit/credit, balances)
+  // stay in browser state for the lifetime of this component and are
+  // never written to Firestore — they're only used to render the table
+  // above and to build the CSV/Excel export client-side.
 
   const storeHistoryEntry = async (analysis) => {
     if (!selectedFile) return null
 
     try {
-      // Privacy: only save statement metadata. The original PDF and
-      // extracted statement text stay in the browser and are not sent to
-      // Firestore.
       const savedEntry = await saveHistoryEntry({
         fileName: selectedFile.name,
         fileType: selectedFile.type === 'application/pdf' ? 'PDF' : selectedFile.name.split('.').pop()?.toUpperCase() || 'FILE',
@@ -779,19 +775,6 @@ function Reader() {
     } catch {
       toast.error('Failed to save statement history')
       return null
-    }
-  }
-
-  const storeTransactions = async (firestoreId, transactionList) => {
-    if (!firestoreId) {
-      throw new Error('Could not save transactions: no firestoreId was returned.')
-    }
-
-    try {
-      await saveProcessedTransactions(firestoreId, transactionList)
-      return true
-    } catch {
-      throw new Error('Could not save transactions to Firestore.')
     }
   }
 
@@ -889,11 +872,10 @@ function Reader() {
       setCompletedSteps([1, 2, 3])
 
       setPipelineStep(4)
-      setStatus('Saving transactions to Firestore...')
-      // History entry saved first so we get one shared Firestore doc id,
-      // then transactions are saved under that same id.
-      const firestoreId = await storeHistoryEntry(analysis)
-      await storeTransactions(firestoreId, analysis.transactions)
+      setStatus('Saving statement record...')
+      // Only metadata (filename, bank, count) is saved here — the
+      // transactions themselves are never sent to Firestore.
+      await storeHistoryEntry(analysis)
 
       setExportConfirmed(false)
       setCompletedSteps([1, 2, 3, 4])
@@ -944,12 +926,10 @@ function Reader() {
       setCompletedSteps([1, 2, 3])
 
       setPipelineStep(4)
-      setStatus('Saving transactions to Firestore...')
-      // A re-analysis creates a new history entry with a new ID. This keeps
-      // each analysis as its own history record and avoids matching records
-      // by filename.
-      const firestoreId = await storeHistoryEntry(analysis)
-      await storeTransactions(firestoreId, analysis.transactions)
+      setStatus('Saving statement record...')
+      // A re-analysis creates a new history entry with a new ID. Only
+      // metadata is saved — transactions stay in browser state only.
+      await storeHistoryEntry(analysis)
       setCompletedSteps([1, 2, 3, 4])
 
       setPipelineStep(5)
@@ -991,7 +971,8 @@ function Reader() {
     setError('')
     setStatus('Waiting for PDF')
 
-    // Transactions are stored in Firestore and will be cleared there
+    // Transactions only ever lived in browser state, so there's nothing
+    // further to clear on the server.
     if (fileInputRef.current) fileInputRef.current.value = ''
 
     toast.info('File cleared.')
@@ -1124,7 +1105,7 @@ function Reader() {
     }
 
     if (step === 4) {
-      setStatus(completedSteps.includes(4) ? 'Transactions saved to Firestore' : 'Transactions have not been stored')
+      setStatus(completedSteps.includes(4) ? 'Statement record saved' : 'Statement record has not been saved yet')
     }
 
     if (step === 5) {

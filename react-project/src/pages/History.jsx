@@ -3,11 +3,9 @@ import {
   AlertTriangle,
   CalendarDays,
   Clock3,
-  Eye,
   FileText,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { deleteHistoryEntry, getHistory } from "../services/firestoreStorage";
@@ -35,7 +33,6 @@ function getBankColor(bankName) {
 function History() {
   const [records, setRecords] = useState([]);
   const [query, setQuery] = useState("");
-  const [selectedRecord, setSelectedRecord] = useState(null);
   const [recordPendingDelete, setRecordPendingDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -122,10 +119,6 @@ function History() {
         ),
       );
 
-      if (selectedRecord?.firestoreId === record.firestoreId) {
-        setSelectedRecord(null);
-      }
-
       toast.success(`"${record.fileName}" was deleted`);
       setRecordPendingDelete(null);
     } catch (error) {
@@ -145,13 +138,16 @@ function History() {
             <FileText size={22} />
           </div>
 
-          <div>
+          <div className="flex flex-col gap-2">
             <h1 className="text-xl font-bold text-slate-900 sm:text-2xl md:text-3xl">
-              Scanned statements
+              Scan history
             </h1>
 
             <p className="mt-0.5 max-w-2xl text-xs leading-5 text-slate-500 sm:text-sm">
-              Find scanned bank statements and preview the saved PDF documents.
+              A record of statements you've scanned. For your privacy, only the
+              file name, bank and transaction count are kept here  the PDF
+              content and transaction details are never stored and only ever
+              live in your browser while you're using the Reader.
             </p>
           </div>
         </div>
@@ -287,27 +283,15 @@ function History() {
                       </div>
 
                       <div className="flex items-end justify-end">
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRecord(record)}
-                            title="Preview document"
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#00A896]/30 bg-[#00A896]/10 px-3 py-2 text-xs font-semibold text-[#00A896] transition hover:bg-[#00A896]/20"
-                          >
-                            <Eye size={15} />
-                            Preview
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => requestDelete(record)}
-                            title="Delete document history"
-                            aria-label={`Delete ${record.fileName}`}
-                            className="rounded-lg border border-red-100 bg-red-50 p-2 text-red-500 transition hover:bg-red-100 hover:text-red-600"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => requestDelete(record)}
+                          title="Delete this record"
+                          aria-label={`Delete ${record.fileName}`}
+                          className="rounded-lg border border-red-100 bg-red-50 p-2 text-red-500 transition hover:bg-red-100 hover:text-red-600"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -396,18 +380,8 @@ function History() {
                             <div className="flex justify-end gap-2">
                               <button
                                 type="button"
-                                onClick={() => setSelectedRecord(record)}
-                                title="Preview document"
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#00A896]/30 bg-[#00A896]/10 px-2.5 py-2 text-xs font-semibold text-[#00A896] transition hover:bg-[#00A896]/20"
-                              >
-                                <Eye size={15} />
-                                Preview
-                              </button>
-
-                              <button
-                                type="button"
                                 onClick={() => requestDelete(record)}
-                                title="Delete document history"
+                                title="Delete this record"
                                 aria-label={`Delete ${record.fileName}`}
                                 className="rounded-lg border border-red-100 bg-red-50 p-2 text-red-500 transition hover:bg-red-100 hover:text-red-600"
                               >
@@ -426,70 +400,6 @@ function History() {
         </div>
       </div>
 
-      {/* ================= PREVIEW MODAL ================= */}
-      {selectedRecord && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2 backdrop-blur-sm sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Document preview"
-        >
-          <div className="flex max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl">
-            {/* Modal Header */}
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-3 py-3 sm:px-5 sm:py-4">
-              <div className="min-w-0 flex-1">
-                <h2
-                  className="truncate text-sm font-semibold text-slate-900 sm:text-base"
-                  title={selectedRecord.fileName}
-                >
-                  {selectedRecord.fileName}
-                </h2>
-
-                <p className="mt-1 flex items-center gap-1.5 truncate text-[10px] text-slate-500 sm:text-xs">
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{
-                      backgroundColor: getBankColor(selectedRecord.bank),
-                    }}
-                  />
-                  {selectedRecord.bank || "Unknown bank"} ·{" "}
-                  {selectedRecord.fileType || "FILE"} ·{" "}
-                  {formatDate(selectedRecord.scannedAt)}{" "}
-                  {formatTime(selectedRecord.scannedAt)}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedRecord(null)}
-                aria-label="Close preview"
-                className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Preview */}
-            <div className="min-h-0 flex-1">
-              {selectedRecord.fileDataUrl &&
-              (selectedRecord.fileType === "PDF" ||
-                selectedRecord.fileMimeType === "application/pdf") ? (
-                <iframe
-                  title={`PDF preview of ${selectedRecord.fileName}`}
-                  src={selectedRecord.fileDataUrl}
-                  className="h-[calc(96vh-70px)] min-h-100 w-full bg-slate-100 sm:h-[calc(90vh-80px)]"
-                />
-              ) : (
-                <pre className="h-full max-h-[calc(96vh-70px)] overflow-auto whitespace-pre-wrap wrap-break-word bg-slate-950 p-3 text-[11px] leading-5 text-slate-200 sm:max-h-[calc(90vh-80px)] sm:p-5 sm:text-xs sm:leading-6">
-                  {selectedRecord.previewText ||
-                    "No preview was saved for this document."}
-                </pre>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ================= DELETE CONFIRMATION MODAL ================= */}
       {recordPendingDelete && (
         <div
@@ -506,7 +416,7 @@ function History() {
 
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Delete this statement?
+                  Delete this record?
                 </h2>
 
                 <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -517,8 +427,8 @@ function History() {
                   >
                     "{recordPendingDelete.fileName}"
                   </span>
-                  ? This will permanently remove the statement and its
-                  transactions. This can't be undone.
+                  ? This will permanently remove this history record. This
+                  can't be undone.
                 </p>
               </div>
             </div>
