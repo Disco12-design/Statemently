@@ -18,4 +18,5 @@ export const firebaseAuth = getAuth(firebaseApp);
 export const firebaseDB = getFirestore(firebaseApp);
 export const firebaseStorage = getStorage(firebaseApp);
 
-
+// Firestore collection name for employee profiles.
+export const PROFILES_COLLECTION = "profiles";

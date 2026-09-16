@@ -36,9 +36,7 @@ export function getHistory(callback) {
 }
 
 
-// Saves lightweight statement metadata only — no PDF content, no extracted
-// text, and no transaction data. Just enough to show a history list
-// (filename, bank, when it was scanned, how many transactions were found).
+// Saves a new history entry for the authenticated user.
 export async function saveHistoryEntry(entry) {
   const user = requireUser();
 
@@ -59,7 +57,7 @@ export async function saveHistoryEntry(entry) {
   return { ...fields, firestoreId };
 }
 
-
+// Deletes a history entry for the authenticated user.
 export async function deleteHistoryEntry(firestoreId) {
   const user = requireUser();
 

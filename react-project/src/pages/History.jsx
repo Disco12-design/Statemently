@@ -10,7 +10,6 @@ import {
 import { toast } from "react-toastify";
 import { deleteHistoryEntry, getHistory } from "../services/firestoreStorage";
 
-
 const BANK_COLORS = {
   absa: "#cf423a",
   nedbank: "#009346",
@@ -27,6 +26,7 @@ function getBankColor(bankName) {
     .toLowerCase()
     .trim()
     .replace(/\s+/g, " ");
+
   return BANK_COLORS[key] || DEFAULT_BANK_COLOR;
 }
 
@@ -56,11 +56,15 @@ function History() {
     }
 
     return records.filter((record) =>
-      [record.fileName, record.fileType, record.bank, record.scannedAt].some(
-        (value) =>
-          String(value || "")
-            .toLowerCase()
-            .includes(normalizedQuery),
+      [
+        record.fileName,
+        record.fileType,
+        record.bank,
+        record.scannedAt,
+      ].some((value) =>
+        String(value || "")
+          .toLowerCase()
+          .includes(normalizedQuery),
       ),
     );
   }, [query, records]);
@@ -88,18 +92,19 @@ function History() {
         });
   };
 
-
   const requestDelete = (record) => {
     setRecordPendingDelete(record);
   };
 
   const cancelDelete = () => {
     if (isDeleting) return;
+
     setRecordPendingDelete(null);
   };
 
   const confirmDelete = async () => {
     const record = recordPendingDelete;
+
     if (!record) return;
 
     if (!record.firestoreId) {
@@ -111,6 +116,7 @@ function History() {
 
     try {
       setIsDeleting(true);
+
       await deleteHistoryEntry(record.firestoreId);
 
       setRecords((currentRecords) =>
@@ -130,34 +136,36 @@ function History() {
   };
 
   return (
-    <div className="min-h-screen bg-white-500 px-3 py-4 sm:px-5 sm:py-6 md:px-8 md:py-8">
+    <div className="min-h-screen w-full overflow-x-hidden bg-white px-3 py-4 sm:px-5 sm:py-6 md:px-8 md:py-8">
       <div className="mx-auto w-full max-w-7xl">
         {/* Header */}
-        <div className="mb-6 flex items-center gap-3 sm:mb-8">
+        <div className="mb-6 flex items-start gap-3 sm:mb-8">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#D97706] text-white shadow-md shadow-[#D97706]/30 sm:size-12">
             <FileText size={22} />
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="min-w-0">
             <h1 className="text-xl font-bold text-slate-900 sm:text-2xl md:text-3xl">
               Scan history
             </h1>
 
-            <p className="mt-0.5 max-w-2xl text-xs leading-5 text-slate-500 sm:text-sm">
-              A record of statements you've scanned. For your privacy, only the
-              file name, bank and transaction count are kept here  the PDF
-              content and transaction details are never stored and only ever
-              live in your browser while you're using the Reader.
+            <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-500 sm:text-sm">
+              A record of statements you&apos;ve scanned. For your privacy,
+              only the file name, bank, and transaction count are kept here.
+              The PDF content and transaction details are never stored and
+              only live in your browser while you are using the Reader.
             </p>
           </div>
         </div>
 
         {/* Main Card */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-300/40 ring-1 ring-black/5 sm:p-5 md:p-6">
+        <div className="w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-300/40 ring-1 ring-black/5 sm:p-5 md:p-6">
           {/* Card Header */}
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="font-semibold text-slate-900">Your documents</h2>
+              <h2 className="font-semibold text-slate-900">
+                Your documents
+              </h2>
 
               <p className="mt-1 text-xs text-slate-500">
                 <span className="font-semibold text-[#00A896]">
@@ -205,17 +213,20 @@ function History() {
             </div>
           ) : (
             <>
-              {/* ================= MOBILE CARDS ================= */}
+              {/* Mobile Cards */}
               <div className="mt-5 space-y-3 md:hidden">
                 {filteredRecords.map((record) => (
                   <div
                     key={record.firestoreId}
                     className="rounded-xl border border-slate-200 bg-white p-4 shadow-md shadow-slate-200/70 transition-shadow hover:shadow-lg"
                   >
-                    {/* File */}
                     <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 py-3  items-center justify-center rounded-full bg-[#00A896]/10">
-                        <FileText size={20} className="text-[#f1eff1] bg-[#F59E0B]" />
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#00A896]/10">
+                        <FileText
+                          size={20}
+                          className="text-white"
+                          fill="#F59E0B"
+                        />
                       </div>
 
                       <div className="min-w-0 flex-1">
@@ -236,9 +247,8 @@ function History() {
                       </span>
                     </div>
 
-                    {/* Details */}
                     <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
                           Bank
                         </p>
@@ -250,11 +260,12 @@ function History() {
                               backgroundColor: getBankColor(record.bank),
                             }}
                           />
+
                           {record.bank || "Unknown bank"}
                         </p>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
                           Date
                         </p>
@@ -264,11 +275,14 @@ function History() {
                             size={13}
                             className="shrink-0 text-slate-400"
                           />
-                          {formatDate(record.scannedAt)}
+
+                          <span className="truncate">
+                            {formatDate(record.scannedAt)}
+                          </span>
                         </p>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
                           Time
                         </p>
@@ -278,7 +292,10 @@ function History() {
                             size={13}
                             className="shrink-0 text-slate-400"
                           />
-                          {formatTime(record.scannedAt)}
+
+                          <span className="truncate">
+                            {formatTime(record.scannedAt)}
+                          </span>
                         </p>
                       </div>
 
@@ -298,25 +315,33 @@ function History() {
                 ))}
               </div>
 
-              {/* ================= TABLE ================= */}
-              <div className="mt-5 hidden overflow-hidden rounded-xl border border-slate-200 shadow-xl shadow-slate-300/40 ring-1 ring-black/5 md:block">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-190 text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              {/* Tablet and Desktop Table */}
+              <div className="relative mt-5 hidden min-w-0 rounded-xl border border-slate-200 shadow-xl shadow-slate-300/40 ring-1 ring-black/5 md:block">
+                <div className="max-h-[65vh] max-w-full overflow-x-auto overflow-y-auto overscroll-auto">
+                  <table className="min-w-[760px] table-auto text-left text-xs lg:w-full lg:text-sm">
+                    <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 lg:text-xs">
                       <tr>
-                        <th className="px-4 py-3.5 font-semibold">File</th>
+                        <th className="w-[28%] px-3 py-3 font-semibold lg:px-4 lg:py-3.5">
+                          File
+                        </th>
 
-                        <th className="px-4 py-3.5 font-semibold">Bank</th>
+                        <th className="w-[17%] px-3 py-3 font-semibold lg:px-4 lg:py-3.5">
+                          Bank
+                        </th>
 
-                        <th className="px-4 py-3.5 font-semibold">Type</th>
+                        <th className="w-[12%] px-3 py-3 font-semibold lg:px-4 lg:py-3.5">
+                          Type
+                        </th>
 
-                        <th className="px-4 py-3.5 font-semibold">
+                        <th className="w-[16%] px-3 py-3 font-semibold lg:px-4 lg:py-3.5">
                           Date scanned
                         </th>
 
-                        <th className="px-4 py-3.5 font-semibold">Time</th>
+                        <th className="w-[14%] px-3 py-3 font-semibold lg:px-4 lg:py-3.5">
+                          Time
+                        </th>
 
-                        <th className="px-4 py-3.5 text-right font-semibold">
+                        <th className="w-[13%] px-3 py-3 text-right font-semibold lg:px-4 lg:py-3.5">
                           Actions
                         </th>
                       </tr>
@@ -328,7 +353,7 @@ function History() {
                           key={record.firestoreId}
                           className="text-slate-700 transition hover:bg-slate-50"
                         >
-                          <td className="max-w-65 px-4 py-4">
+                          <td className="max-w-[240px] px-3 py-3 lg:max-w-[260px] lg:px-4 lg:py-4">
                             <p
                               className="truncate font-semibold text-slate-900"
                               title={record.fileName}
@@ -336,12 +361,12 @@ function History() {
                               {record.fileName}
                             </p>
 
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-[10px] text-slate-500 lg:text-xs">
                               {record.transactionCount || 0} transactions
                             </p>
                           </td>
 
-                          <td className="px-4 py-4">
+                          <td className="px-3 py-3 lg:px-4 lg:py-4">
                             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                               <span
                                 className="size-2 shrink-0 rounded-full"
@@ -349,43 +374,52 @@ function History() {
                                   backgroundColor: getBankColor(record.bank),
                                 }}
                               />
+
                               {record.bank || "Unknown bank"}
                             </span>
                           </td>
 
-                          <td className="px-4 py-4">
-                            <span className="rounded-full bg-[#00A896]/10 px-2.5 py-1 text-xs font-semibold text-[#A01A7D]">
+                          <td className="px-3 py-3 lg:px-4 lg:py-4">
+                            <span className="whitespace-nowrap rounded-full bg-[#00A896]/10 px-2 py-1 text-[10px] font-semibold text-[#A01A7D] lg:px-2.5 lg:py-1 lg:text-xs">
                               {record.fileType || "FILE"}
                             </span>
                           </td>
 
-                          <td className="whitespace-nowrap px-4 py-4">
+                          <td className="whitespace-nowrap px-3 py-3 lg:px-4 lg:py-4">
                             <span className="inline-flex items-center gap-1.5">
                               <CalendarDays
-                                size={15}
-                                className="text-slate-400"
+                                size={14}
+                                className="shrink-0 text-slate-400 lg:size-[15px]"
                               />
+
                               {formatDate(record.scannedAt)}
                             </span>
                           </td>
 
-                          <td className="whitespace-nowrap px-4 py-4">
+                          <td className="whitespace-nowrap px-3 py-3 lg:px-4 lg:py-4">
                             <span className="inline-flex items-center gap-1.5">
-                              <Clock3 size={15} className="text-slate-400" />
+                              <Clock3
+                                size={14}
+                                className="shrink-0 text-slate-400 lg:size-[15px]"
+                              />
+
                               {formatTime(record.scannedAt)}
                             </span>
                           </td>
 
-                          <td className="px-4 py-4">
+                          <td className="px-3 py-3 lg:px-4 lg:py-4">
                             <div className="flex justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={() => requestDelete(record)}
                                 title="Delete this record"
                                 aria-label={`Delete ${record.fileName}`}
-                                className="rounded-lg border border-red-100 bg-red-50 p-2 text-red-500 transition hover:bg-red-100 hover:text-red-600"
+                                className="rounded-lg border border-red-100 bg-red-50 p-1.5 text-red-500 transition hover:bg-red-100 hover:text-red-600 lg:p-2"
                               >
-                                <Trash2 size={16} />
+                                <Trash2
+                                  size={15}
+                                  className="lg:h-4 lg:w-4"
+                                />
                               </button>
                             </div>
                           </td>
@@ -400,35 +434,42 @@ function History() {
         </div>
       </div>
 
-      {/* ================= DELETE CONFIRMATION MODAL ================= */}
+      {/* Delete Confirmation Modal */}
       {recordPendingDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm sm:items-center"
           role="alertdialog"
           aria-modal="true"
-          aria-label="Confirm delete"
+          aria-labelledby="delete-dialog-title"
+          aria-describedby="delete-dialog-description"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+          <div className="my-4 w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
             <div className="flex items-start gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
                 <AlertTriangle size={20} />
               </div>
 
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2
+                  id="delete-dialog-title"
+                  className="text-sm font-semibold text-slate-900"
+                >
                   Delete this record?
                 </h2>
 
-                <p className="mt-1 text-xs leading-5 text-slate-500">
+                <p
+                  id="delete-dialog-description"
+                  className="mt-1 text-xs leading-5 text-slate-500"
+                >
                   Are you sure you want to delete{" "}
                   <span
-                    className="wrap-break-word font-semibold text-slate-700"
+                    className="break-words font-semibold text-slate-700"
                     title={recordPendingDelete.fileName}
                   >
-                    "{recordPendingDelete.fileName}"
+                    &quot;{recordPendingDelete.fileName}&quot;
                   </span>
                   ? This will permanently remove this history record. This
-                  can't be undone.
+                  cannot be undone.
                 </p>
               </div>
             </div>

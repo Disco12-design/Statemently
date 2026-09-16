@@ -15,10 +15,7 @@ import signupImage from "../assets/login.jpg";
 import logo from "../assets/converted_images.jpeg";
 import { Classic } from "../components/loading-ui/classic";
 
-import {
-  verifySharedOnboardingKey,
-  beginOnboarding,
-} from "../services/auth";
+import { verifySharedOnboardingKey, beginOnboarding } from "../services/auth";
 
 function Signup({ onSignup }) {
   const navigate = useNavigate();
@@ -42,8 +39,8 @@ function Signup({ onSignup }) {
     setIsLoading(true);
 
     try {
-      // Validate access key for new user profile setup
       const isValidKey = await verifySharedOnboardingKey(accessKey);
+
       if (!isValidKey) {
         const message = "That access key is not valid for profile setup.";
         setError(message);
@@ -51,8 +48,6 @@ function Signup({ onSignup }) {
         return;
       }
 
-      // Starts a temporary Firebase session so onboarding progress
-      // survives a page refresh, without touching browser storage.
       await beginOnboarding();
 
       toast.success("Access key accepted. Complete your profile.");
@@ -64,7 +59,8 @@ function Signup({ onSignup }) {
       let message = "Something went wrong. Please try again.";
 
       if (err.code === "auth/too-many-requests") {
-        message = "Too many attempts. Please wait a few minutes before trying again.";
+        message =
+          "Too many attempts. Please wait a few minutes before trying again.";
       } else if (err.code === "auth/network-request-failed") {
         message = "Network error. Check your connection and try again.";
       }
@@ -78,8 +74,8 @@ function Signup({ onSignup }) {
 
   return (
     <main className="min-h-screen w-full bg-[#EFEFED] flex items-center justify-center p-3 sm:p-6 lg:p-10 font-sans text-slate-900">
-      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-2">
-        {/* Left column */}
+      <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-[65%_35%] lg:grid-cols-2 overflow-hidden rounded-3xl">
+        {/* ================= LEFT COLUMN ================= */}
         <section className="bg-linear-to-b from-white via-white to-[#F7F5EE] p-8 sm:p-12 lg:p-14 shadow-sm border border-slate-200/60 flex flex-col justify-between min-h-155">
           <div>
             {/* Logo and brand */}
@@ -93,7 +89,6 @@ function Signup({ onSignup }) {
               </div>
 
               <span className="font-extrabold tracking-tight text-lg text-slate-900 uppercase flex items-center gap-1.5">
-               
                 AV Thomas & Associates
               </span>
             </div>
@@ -105,7 +100,6 @@ function Signup({ onSignup }) {
               </h1>
 
               <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-md flex items-start gap-2">
-               
                 <span>
                   Sign up to read, analyse and validate bank statements in
                   seconds, across the top 5 South African banks. No more manual
@@ -183,6 +177,7 @@ function Signup({ onSignup }) {
                 )}
               </button>
 
+              {/* Login link */}
               <p className="text-center text-xs text-slate-500 mt-4 justify-between">
                 Already have an account?{" "}
                 <button
@@ -197,8 +192,9 @@ function Signup({ onSignup }) {
           </div>
         </section>
 
-        {/* Right column */}
-        <section className="overflow-hidden shadow-sm relative mr-4 min-h-105 lg:min-h-155 bg-slate-900 border border-slate-200/50">
+        {/* ================= RIGHT COLUMN ================= */}
+
+        <section className="hidden md:block overflow-hidden shadow-sm relative min-h-105 lg:min-h-155 bg-slate-900 border border-slate-200/50">
           <img
             src={signupImage}
             alt="Financial statement desk"
@@ -209,18 +205,18 @@ function Signup({ onSignup }) {
           <div className="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-black/20" />
 
           {/* Floating badge */}
-          <div className="absolute bottom-8 left-8 right-8 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-white/90">
+          <div className="absolute bottom-2 left-4 right-4 flex items-center justify-between gap-2 rounded-2xl border border-white/20 bg-white/10 p-3 text-white backdrop-blur-md sm:bottom-6 sm:left-6 sm:right-6 sm:p-3.5 lg:bottom-8 lg:left-8 lg:right-8 lg:gap-3 lg:p-4">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-white/90 sm:text-xs">
                 Statement Analysis Workspace
               </p>
 
-              <p className="text-[11px] text-white/70">
+              <p className="mt-0.5 text-[9px] text-white/70 sm:text-[10px] lg:text-[11px]">
                 5 SA Banks Automated OCR
               </p>
             </div>
 
-            <span className="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider text-white border border-white/30 flex items-center gap-1">
+            <span className="flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-white/20 px-2 py-1 text-[8px] font-bold uppercase tracking-wider text-white sm:px-2.5 sm:text-[9px] lg:text-[10px]">
               <ShieldCheck className="size-3" aria-hidden="true" />
               Enterprise
             </span>

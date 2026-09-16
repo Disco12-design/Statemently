@@ -21,17 +21,13 @@ const EMAILJS = {
   publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "",
 };
 
-// ---------- helpers ----------
 
-// Firebase login emails look like employeeID@login.statemently.local
 const loginEmailFor = (employeeID) =>
   `${employeeID.trim().toLowerCase().replace(/[^a-z0-9.-]/g, "-")}@login.statemently.local`;
 
 export const employeeIDFromEmail = (email) => email?.split("@")[0] || "";
 
-// Profile documents are keyed by the full login email (not just the
-// employee ID) because the Firestore security rules check
-// `request.auth.token.email == loginEmail` on the document ID itself.
+
 const profileDocRef = (employeeID) =>
   doc(firebaseDB, PROFILES_COLLECTION, loginEmailFor(employeeID));
 
@@ -50,6 +46,7 @@ export const findProfile = async (employeeID) => {
   }
 };
 
+// Checks if an employee ID already exists in Firestore.
 export const employeeIDExists = async (employeeID) => {
   try {
     const snapshot = await getDoc(profileDocRef(employeeID));
@@ -60,12 +57,12 @@ export const employeeIDExists = async (employeeID) => {
   }
 };
 
+// Saves or updates an employee profile in Firestore.
 export const saveProfile = async (profile) => {
   await setDoc(profileDocRef(profile.employeeID), profile);
 };
 
 // ---------- onboarding key check ----------
-
 export const verifySharedOnboardingKey = async (candidateKey) => {
   const key = String(candidateKey || "").trim();
   if (!key || key.length > 200) return false;
@@ -79,20 +76,17 @@ export const verifySharedOnboardingKey = async (candidateKey) => {
 };
 
 // ---------- firebase auth ----------
-
 const useSessionPersistence = () =>
   setPersistence(firebaseAuth, browserSessionPersistence);
 
-// Starts a temporary, nameless Firebase session for someone who has just
-// entered a valid access key but hasn't chosen a username/password yet.
-// This is what makes onboarding progress "known" to Firebase without us
-// having to store anything in the browser ourselves.
+// ---------- onboarding ----------
 export const beginOnboarding = async () => {
   await useSessionPersistence();
   return signInAnonymously(firebaseAuth);
 };
 
-// Creates a new Firebase employee account, linking it to the current anonymous session if one exists.
+
+// ---------- firebase employee account creation ----------
 export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
   await useSessionPersistence();
 
@@ -103,12 +97,13 @@ export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
     ? await linkWithCredential(currentUser, EmailAuthProvider.credential(email, accessKey))
     : await createUserWithEmailAndPassword(firebaseAuth, email, accessKey);
 
+
   await firebaseAuth.currentUser.getIdToken(true);
 
   return result;
 };
 
-// ---------- firebase authentication ----------
+// ---------- firebase employee authentication ----------
 export const authenticateEmployee = async (employeeID, accessKey) => {
   await useSessionPersistence();
 
@@ -156,6 +151,7 @@ export const isVerificationCodeValid = (challenge, submittedCode) =>
   submittedCode.trim() === challenge.code;
 
 // ---------- emails ----------
+
 export const sendVerificationEmail = (toEmail, code) =>
   emailjs.send(
     EMAILJS.serviceId,
@@ -164,7 +160,6 @@ export const sendVerificationEmail = (toEmail, code) =>
     { publicKey: EMAILJS.publicKey },
   );
 
-  // Sends an email containing the employee's credentials (employee ID and access key).
 export const sendCredentialsEmail = (toEmail, employeeID, accessKey) =>
   emailjs.send(
     EMAILJS.serviceId,
