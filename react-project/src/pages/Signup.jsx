@@ -178,13 +178,13 @@ function Signup({ onSignup }) {
               </button>
 
               {/* Login link */}
-              <div className="flex-1 py">
-              <p className="text-center text-xs text-slate-500 mt-4  justify-between">
-                Already have an account?{"     "}
+              <div className="flex-1 py-2">
+              <p className="text-center text-xs text-slate-500 mt-4">
+                Already have an account?
                 <button
                   type="button"
                   onClick={() => navigate("/login")}
-                  className="font-semibold text-slate-900 hover:text-[#A01A7D] transition"
+                  className="font-semibold ml-2 text-slate-900 hover:text-[#A01A7D] transition"
                 >
                   Log in here
                 </button>
