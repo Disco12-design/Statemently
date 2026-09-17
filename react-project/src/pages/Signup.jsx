@@ -101,7 +101,7 @@ function Signup({ onSignup }) {
 
               <p className="mt-3 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-md flex items-start gap-2">
                 <span>
-                  Sign up to read, analyse and validate bank statements in
+                  Sign up to read, analyze and validate bank statements in
                   seconds, across the top 5 South African banks. No more manual
                   line-by-line parsing.
                 </span>
@@ -178,8 +178,9 @@ function Signup({ onSignup }) {
               </button>
 
               {/* Login link */}
-              <p className="text-center text-xs text-slate-500 mt-4 justify-between">
-                Already have an account?{" "}
+              <div className="flex-1 py">
+              <p className="text-center text-xs text-slate-500 mt-4  justify-between">
+                Already have an account?{"     "}
                 <button
                   type="button"
                   onClick={() => navigate("/login")}
@@ -188,6 +189,7 @@ function Signup({ onSignup }) {
                   Log in here
                 </button>
               </p>
+              </div>
             </form>
           </div>
         </section>
@@ -219,7 +221,7 @@ function Signup({ onSignup }) {
             <span className="flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-white/20 px-2 py-1 text-[8px] font-bold uppercase tracking-wider text-white sm:px-2.5 sm:text-[9px] lg:text-[10px]">
               <ShieldCheck className="size-3" aria-hidden="true" />
               Enterprise
-            </span>
+            </span> 
           </div>
         </section>
       </div>

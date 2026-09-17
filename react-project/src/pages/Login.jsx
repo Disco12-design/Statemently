@@ -235,9 +235,7 @@ function Login({ onLogin }) {
         </section>
 
         {/* ================= RIGHT SIDE ================= */}
-        {/* Mobile: hidden
-            Tablet: 35%
-            Desktop: 50% */}
+       
         <section className="relative hidden min-h-105 overflow-hidden border border-slate-200/50 bg-slate-900 shadow-sm md:block lg:min-h-155">
           <img
             src={loginImage}
