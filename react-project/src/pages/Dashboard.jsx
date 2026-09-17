@@ -30,6 +30,7 @@ function Dashboard({ user, justLoggedIn, onGreeted }) {
     };
   }, []);
 
+// Greet the user on first login
   useEffect(() => {
     if (!justLoggedIn || hasGreetedRef.current) return;
 

@@ -5,8 +5,6 @@ import {
   EyeOff,
   UserPlus,
   ShieldCheck,
-  FileText,
-  Building2,
   ArrowRight,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -59,8 +57,8 @@ function Signup({ onSignup }) {
       let message = "Something went wrong. Please try again.";
 
       if (err.code === "auth/too-many-requests") {
-        message =
-          "Too many attempts. Please wait a few minutes before trying again.";
+        message = "Too many attempts. Please wait a few minutes before trying again.";
+        
       } else if (err.code === "auth/network-request-failed") {
         message = "Network error. Check your connection and try again.";
       }
