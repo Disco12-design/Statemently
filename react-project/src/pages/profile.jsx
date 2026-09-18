@@ -356,11 +356,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
         setCredentialsSent(false);
 
-        // FIX: the account already exists at this point (see above),
-        // so we still advance to step 3 and offer a "resend" action
-        // that reuses the same key, instead of leaving the user
-        // stuck on step 2 where retrying would try to recreate an
-        // account that already exists.
+       
         setStep(3);
         setError(
           "Your account was created, but the credentials email failed to send. Use the resend button below."
@@ -645,7 +641,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                             setError("");
                           }
                         }}
-                        className="w-full bg-transparent px-3 py-3 text-sm outline-none"
+                        className="w-full bg-slate-50  px-3 py-3 text-sm outline-none rounded-xl  shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)]  "
                       />
                     </div>
                   </div>
@@ -677,7 +673,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                             setError("");
                           }
                         }}
-                        className="w-full bg-transparent px-3 py-3 text-sm outline-none"
+                        className="w-full bg-transparent px-3 py-3 text-sm outline-none shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)] "
                       />
                     </div>
                   </div>

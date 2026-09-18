@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, KeyRound, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleUserRound, KeyRound, Trash2 } from "lucide-react";
 import { deleteOwnAccount } from "../../services/auth";
 
 
@@ -102,16 +102,20 @@ function DeleteAccount({ session, onDeleted, onCancel }) {
               as shown.
             </p>
 
-            <input
-              id="confirm-id"
-              value={confirmText}
-              onChange={(event) => {
-                setConfirmText(event.target.value);
-                if (error) setError("");
-              }}
-              autoComplete="off"
-              className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-red-400 focus:bg-white focus:ring-4 focus:ring-red-50"
-            />
+            <div className="relative mt-3">
+              <CircleUserRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#F59E0B]" />
+
+              <input
+                id="confirm-id"
+                value={confirmText}
+                onChange={(event) => {
+                  setConfirmText(event.target.value);
+                  if (error) setError("");
+                }}
+                autoComplete="off"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)] transition focus:border-red-400 focus:bg-white focus:ring-4 focus:ring-red-50"
+              />
+            </div>
           </div>
 
           <div>
@@ -126,8 +130,8 @@ function DeleteAccount({ session, onDeleted, onCancel }) {
               For your security, re-enter your access key to proceed.
             </p>
 
-            <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-red-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-red-50">
-              <KeyRound className="size-4 text-slate-400" />
+            <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)] focus-within:border-red-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-red-50">
+              <KeyRound className="size-4 text-[#F59E0B]" />
 
               <input
                 id="access-key"
