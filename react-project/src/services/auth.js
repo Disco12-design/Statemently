@@ -13,8 +13,8 @@ import {
 import {
   doc,
   getDoc,
-  setDoc,
-  deleteDoc, // NEW — used by deleteFirebaseEmployeeAccount
+  setDoc, 
+  deleteDoc,
   collection,
   query,
   where,
@@ -164,9 +164,7 @@ export const deleteFirebaseEmployeeAccount = async (employeeID) => {
 
   const expectedEmail = loginEmailFor(employeeID);
 
-  // Safety guard: only delete if the signed-in user actually matches
-  // the employeeID we're being asked to clean up. Prevents ever
-  // deleting the wrong account due to a stale/mismatched call.
+  
   if (user.email !== expectedEmail) {
     console.error(
       "Skipped account cleanup: signed-in user does not match employeeID.",
@@ -175,8 +173,7 @@ export const deleteFirebaseEmployeeAccount = async (employeeID) => {
     return;
   }
 
-  // Best-effort: remove any partial profile doc too, in case
-  // saveProfile somehow ran before cancellation.
+  
   try {
     await deleteDoc(profileDocRef(employeeID));
   } catch (err) {
@@ -187,11 +184,6 @@ export const deleteFirebaseEmployeeAccount = async (employeeID) => {
     await user.delete();
   } catch (err) {
     console.error("Failed to delete Firebase Auth account during cleanup:", err);
-
-    // If deletion fails (e.g. requires-recent-login), at least sign
-    // out so the orphaned session doesn't linger in the browser. The
-    // Auth account itself will still exist server-side in this case —
-    // surface that to the caller so it can warn the user.
     await signOut(firebaseAuth).catch(() => {});
     throw err;
   }
