@@ -41,6 +41,7 @@ const createOnboardingSession = async () => {
   return token;
 };
 
+// Retrieves an onboarding session by its token. Returns null if the session doesn't exist or has expired.
 const getOnboardingSession = async (token) => {
   if (!token) return null;
   const snap = await db().collection(ONBOARDING_SESSIONS_COLLECTION).doc(token).get();
@@ -50,10 +51,12 @@ const getOnboardingSession = async (token) => {
   return data;
 };
 
+// Updates an existing onboarding session with the provided patch data.
 const updateOnboardingSession = async (token, patch) => {
   await db().collection(ONBOARDING_SESSIONS_COLLECTION).doc(token).set(patch, { merge: true });
 };
 
+// Deletes an onboarding session by its token.
 const deleteOnboardingSession = async (token) => {
   await db().collection(ONBOARDING_SESSIONS_COLLECTION).doc(token).delete().catch(() => {});
 };
@@ -77,6 +80,7 @@ const storeVerificationCode = async (employeeID, code) => {
     });
 };
 
+// Checks if the submitted verification code matches the stored hash and is still valid. Marks the code as verified if successful.
 const checkVerificationCode = async (employeeID, submittedCode) => {
   const ref = db().collection(VERIFICATION_COLLECTION).doc(employeeID);
   const snap = await ref.get();
@@ -90,11 +94,13 @@ const checkVerificationCode = async (employeeID, submittedCode) => {
   return true;
 };
 
+// Checks if the verification code for the given employee ID has been successfully verified.
 const wasCodeVerified = async (employeeID) => {
   const snap = await db().collection(VERIFICATION_COLLECTION).doc(employeeID).get();
   return snap.exists && snap.data().verified === true;
 };
 
+// Deletes the verification challenge for the given employee ID.
 const deleteVerificationChallenge = async (employeeID) => {
   await db().collection(VERIFICATION_COLLECTION).doc(employeeID).delete().catch(() => {});
 };

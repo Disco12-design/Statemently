@@ -3,15 +3,17 @@ const { EMAILJS } = require("./config");
 
 const EMAILJS_SEND_URL = "https://api.emailjs.com/api/v1.0/email/send";
 
+
+// Sends an email using the EmailJS service. Requires the template ID, template parameters, and a private key for server-side authentication.
 const send = async ({ templateId, params, privateKey }) => {
-  // Set SKIP_EMAIL_SEND=true in your .env while testing, so you don't need
-  // real EmailJS credentials yet - the code still gets logged in
-  // routes/onboarding.js either way.
+
+
   if (process.env.SKIP_EMAIL_SEND === "true") {
     console.log(`[dev] would send template ${templateId} with params:`, params);
     return;
   }
 
+  // Perform the actual email sending via the EmailJS API.
   const response = await fetch(EMAILJS_SEND_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -30,6 +32,7 @@ const send = async ({ templateId, params, privateKey }) => {
   }
 };
 
+// Sends a verification email to the specified recipient with the provided code. Requires a private key for server-side authentication.
 const sendVerificationEmail = (toEmail, code, privateKey) =>
   send({
     templateId: EMAILJS.templateId,
@@ -37,6 +40,7 @@ const sendVerificationEmail = (toEmail, code, privateKey) =>
     privateKey,
   });
 
+// Sends an email containing credentials to the specified recipient. Requires a private key for server-side authentication.
 const sendCredentialsEmail = (toEmail, employeeID, accessKey, privateKey) =>
   send({
     templateId: EMAILJS.credentialsTemplateId,

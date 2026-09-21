@@ -6,8 +6,9 @@ const SIGN_IN_URL = EMULATOR_HOST
 
 /**
  * @returns {{ok:true, uid:string} | {ok:false, reason:string}}
- * reason is for server-side logging only - never forward it to the client.
  */
+ 
+// Verifies the password for the given email using Firebase Identity Toolkit. Returns an object indicating success or failure.
 const verifyPassword = async (email, password, apiKey) => {
   const response = await fetch(`${SIGN_IN_URL}?key=${apiKey}`, {
     method: "POST",
