@@ -203,16 +203,7 @@ export const authenticateEmployee = async (employeeID, accessKey) => {
 };
 
 // ---------- self-service account deletion ----------
-// The signed-in user deletes their own account. Unlike
-// deleteFirebaseEmployeeAccount (which cleans up a just-created,
-// still-mid-onboarding account within the same fresh session), this
-// is called from an arbitrary point after login, so the session may
-// no longer count as "recent" in Firebase's eyes — calling
-// user.delete() directly can fail with auth/requires-recent-login.
-// To avoid that, we re-authenticate with the user's access key
-// (their password) immediately before deleting, which both refreshes
-// the session AND confirms the person acting really knows the
-// credentials — not just someone with an unattended, still-open tab.
+
 export const deleteOwnAccount = async (employeeID, accessKey) => {
   const user = firebaseAuth.currentUser;
 

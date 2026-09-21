@@ -57,19 +57,7 @@ export const findProfile = async (employeeID) => {
   }
 };
 
-// Checks if an employee ID already has a *saved profile document* in
-// Firestore. NOTE: this is NOT the same as "does a Firebase Auth
-// account with this ID exist" — the Auth account is created earlier
-// (see createFirebaseEmployeeAccount, called at email-verification
-// time), while this profile doc is only written later by saveProfile
-// (called at final "finish setup" time). So there's a window where
-// the Auth account exists but this function still returns false.
-// The actual source of truth for "is this employee ID taken" is
-// Firebase Auth's own email-uniqueness check, which fires as an
-// auth/email-already-in-use error from createUserWithEmailAndPassword
-// / linkWithCredential. Treat this function as a fast, optimistic
-// pre-check for UX only — always handle auth/email-already-in-use in
-// the caller as the authoritative check.
+
 export const employeeIDExists = async (employeeID) => {
   try {
     const snapshot = await getDoc(profileDocRef(employeeID));
@@ -80,11 +68,7 @@ export const employeeIDExists = async (employeeID) => {
   }
 };
 
-// NEW — checks whether a real user email is already attached to a
-// saved profile. Queries across PROFILES_COLLECTION by the `email`
-// field (which is distinct from the synthetic login email used for
-// Firebase Auth). Same caveat as employeeIDExists: this only sees
-// *saved* profiles (post "finish setup"), not accounts still mid-flow.
+
 export const employeeEmailExists = async (email) => {
   const normalized = String(email || "").trim().toLowerCase();
   if (!normalized) return false;
@@ -150,12 +134,8 @@ export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
   return result;
 };
 
-// NEW — cleans up an account created by createFirebaseEmployeeAccount
-// when setup is abandoned before saveProfile ever runs (e.g. the user
-// cancels on step 2 or 3). This can only delete the CURRENTLY
-// SIGNED-IN user via the client SDK (no admin privileges here), which
-// lines up with how it's used: it's called right after the account
-// for `employeeID` was created in this same session.
+
+
 export const deleteFirebaseEmployeeAccount = async (employeeID) => {
   const user = firebaseAuth.currentUser;
 
@@ -207,16 +187,6 @@ export const authenticateEmployee = async (employeeID, accessKey) => {
 };
 
 // ---------- self-service account deletion ----------
-// The signed-in user deletes their own account. Unlike
-// deleteFirebaseEmployeeAccount (which cleans up a just-created,
-// still-mid-onboarding account within the same fresh session), this
-// is called from an arbitrary point after login, so the session may
-// no longer count as "recent" in Firebase's eyes — calling
-// user.delete() directly can fail with auth/requires-recent-login.
-// To avoid that, we re-authenticate with the user's access key
-// (their password) immediately before deleting, which both refreshes
-// the session AND confirms the person acting really knows the
-// credentials — not just someone with an unattended, still-open tab.
 export const deleteOwnAccount = async (employeeID, accessKey) => {
   const user = firebaseAuth.currentUser;
 

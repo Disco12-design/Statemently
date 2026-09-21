@@ -21,7 +21,6 @@ const employeeIDExists = async (employeeID) => {
 
 // ---------- onboarding session tokens ----------
 // Ties verify-key -> send-code -> verify-code -> create-account together so
-// create-account can't be called without having passed the earlier gates.
 
 const ONBOARDING_SESSION_TTL_MS = 30 * 60 * 1000; // 30 min
 
