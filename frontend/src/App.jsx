@@ -91,8 +91,11 @@ function App() {
   };
 
   // Called after a valid access key is accepted on the Signup screen.
-  const handleSignup = ({ onboarding }) => {
+  const handleSignup = ({ onboarding, sessionToken }) => {
     if (onboarding) {
+      if (sessionToken) {
+        sessionStorage.setItem("onboardingSessionToken", sessionToken);
+      }
       navigate("/profile", { replace: true });
       return { success: true };
     }
@@ -100,6 +103,7 @@ function App() {
 
   // Handle user logout and clear session state
   const handleLogout = async () => {
+    sessionStorage.removeItem("onboardingSessionToken");
     await clearSession();
     setSession(null);
     navigate("/login", { replace: true });

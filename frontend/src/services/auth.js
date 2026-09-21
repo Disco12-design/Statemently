@@ -93,18 +93,8 @@ export const saveProfile = async (profile) => {
   await setDoc(profileDocRef(profile.employeeID), profile);
 };
 
-// ---------- onboarding key check ----------
-export const verifySharedOnboardingKey = async (candidateKey) => {
-  const key = String(candidateKey || "").trim();
-  if (!key || key.length > 200) return false;
-
-  try {
-    const snapshot = await getDoc(doc(firebaseDB, "onboardingKeys", key));
-    return snapshot.exists();
-  } catch {
-    return false;
-  }
-};
+// ---------- onboarding key check (delegated to backend API) ----------
+export { verifySharedOnboardingKey } from "../Api/authApi";
 
 // ---------- firebase auth ----------
 const useSessionPersistence = () =>

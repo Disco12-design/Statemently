@@ -13,7 +13,8 @@ import signupImage from "../assets/login.jpg";
 import logo from "../assets/converted_images.jpeg";
 import { Classic } from "../components/loading-ui/classic";
 
-import { verifySharedOnboardingKey, beginOnboarding } from "../services/auth";
+import { verifySharedOnboardingKey } from "../Api/authApi";
+import { beginOnboarding } from "../services/auth";
 
 function Signup({ onSignup }) {
   const navigate = useNavigate();
@@ -27,7 +28,8 @@ function Signup({ onSignup }) {
 
     setError("");
 
-    if (!accessKey.trim()) {
+    const trimmedKey = accessKey.trim();
+    if (!trimmedKey) {
       const message = "Please enter your access key.";
       setError(message);
       toast.warning(message);
@@ -37,30 +39,35 @@ function Signup({ onSignup }) {
     setIsLoading(true);
 
     try {
-      const isValidKey = await verifySharedOnboardingKey(accessKey);
+      const result = await verifySharedOnboardingKey(trimmedKey);
 
-      if (!isValidKey) {
+      if (!result?.valid || !result?.sessionToken) {
         const message = "That access key is not valid for profile setup.";
         setError(message);
         toast.error(message);
         return;
       }
 
+      // Store the verified onboarding session token for the profile setup
+      sessionStorage.setItem("onboardingSessionToken", result.sessionToken);
+
       await beginOnboarding();
 
       toast.success("Access key accepted. Complete your profile.");
 
-      onSignup({ onboarding: true });
+      onSignup({ onboarding: true, sessionToken: result.sessionToken });
     } catch (err) {
       console.error("Signup failed:", err);
 
-      let message = "Something went wrong. Please try again.";
+      let message = err.message || "Something went wrong. Please try again.";
 
-      if (err.code === "auth/too-many-requests") {
-        message = "Too many attempts. Please wait a few minutes before trying again.";
-        
-      } else if (err.code === "auth/network-request-failed") {
-        message = "Network error. Check your connection and try again.";
+      if (err.status === 429) {
+        const waitMinutes = err.retryAfterSeconds ? Math.ceil(err.retryAfterSeconds / 60) : 15;
+        message = `Too many attempts. Please wait ${waitMinutes} minutes before trying again.`;
+      } else if (err.status === 400) {
+        message = err.message || "That access key is not valid for profile setup.";
+      } else if (err.status === 0) {
+        message = "Unable to connect to the backend server. Please verify the backend is running.";
       }
 
       setError(message);

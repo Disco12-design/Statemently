@@ -2,14 +2,22 @@ import { signInWithCustomToken, setPersistence, browserSessionPersistence } from
 import { firebaseAuth } from "../config/firebase";
 
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL;
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5001").replace(/\/$/, "");
 
 const postJSON = async (path, body) => {
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (netErr) {
+    const err = new Error("Unable to connect to the backend server. Please verify the backend is running.");
+    err.status = 0;
+    err.originalError = netErr;
+    throw err;
+  }
 
   const data = await res.json().catch(() => ({}));
 
@@ -24,14 +32,10 @@ const postJSON = async (path, body) => {
 };
 
 // ---------- onboarding (replaces verifySharedOnboardingKey) ----------
-// Returns a sessionToken that must be threaded through the rest of the flow.
+// Verifies onboarding key against backend, returns { valid: true, sessionToken }
 export const verifySharedOnboardingKey = async (key) => {
-  try {
-    const { sessionToken } = await postJSON("/onboarding/verify-key", { key });
-    return sessionToken; // falsy-checkable; keep old call sites working by checking truthiness
-  } catch {
-    return null;
-  }
+  const data = await postJSON("/onboarding/verify-key", { key });
+  return data;
 };
 
 // ---------- send + verify code (replaces the old client-side EmailJS calls) ----------
