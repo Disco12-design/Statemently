@@ -159,7 +159,9 @@ router.post("/create-account", async (req, res) => {
     await profiles.deleteOnboardingSession(sessionToken);
     await clearAttempts("create-account", identifier);
 
-    return res.json({ created: true, uid: userRecord.uid });
+    const customToken = await getAuth().createCustomToken(userRecord.uid);
+
+    return res.json({ created: true, uid: userRecord.uid, customToken });
   } catch (err) {
     await recordFailure("create-account", identifier, LIMITS["create-account"]);
 
@@ -172,4 +174,4 @@ router.post("/create-account", async (req, res) => {
   }
 });
 
-module.exports = router;
+module.exports = router;   

@@ -88,11 +88,6 @@ export const employeeEmailExists = async (email) => {
   }
 };
 
-// Saves or updates an employee profile in Firestore.
-export const saveProfile = async (profile) => {
-  await setDoc(profileDocRef(profile.employeeID), profile);
-};
-
 // ---------- onboarding key check (delegated to backend API) ----------
 export { verifySharedOnboardingKey } from "../Api/authApi";
 
@@ -105,27 +100,6 @@ export const beginOnboarding = async () => {
   await useSessionPersistence();
   return signInAnonymously(firebaseAuth);
 };
-
-
-// ---------- firebase employee account creation ----------
-export const createFirebaseEmployeeAccount = async (employeeID, accessKey) => {
-  await useSessionPersistence();
-
-  const email = loginEmailFor(employeeID);
-  const currentUser = firebaseAuth.currentUser;
-
-  const result = currentUser?.isAnonymous
-    ? await linkWithCredential(currentUser, EmailAuthProvider.credential(email, accessKey))
-    : await createUserWithEmailAndPassword(firebaseAuth, email, accessKey);
-
-
-  await firebaseAuth.currentUser.getIdToken(true);
-
-  return result;
-};
-
-
-
 export const deleteFirebaseEmployeeAccount = async (employeeID) => {
   const user = firebaseAuth.currentUser;
 
@@ -212,52 +186,6 @@ export const deleteOwnAccount = async (employeeID, accessKey) => {
 };
 
 // ---------- access keys & verification codes ----------
-
-const randomHex = (byteLength) => {
-  const bytes = new Uint8Array(byteLength);
-
-  if (crypto?.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < byteLength; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-};
-
-export const generatePersonalAccessKey = () => `STA-${randomHex(12).toUpperCase()}`;
-
-export const generateVerificationCode = () =>
-  Math.floor(100000 + Math.random() * 900000).toString();
-
-export const createVerificationChallenge = () => ({
-  code: generateVerificationCode(),
-  expiresAt: Date.now() + CODE_TTL_MS,
-});
-
-// ---------- verification code validation ----------
-export const isVerificationCodeValid = (challenge, submittedCode) =>
-  !!challenge &&
-  Date.now() <= challenge.expiresAt &&
-  submittedCode.trim() === challenge.code;
-
-// ---------- emails ----------
-
-export const sendVerificationEmail = (toEmail, code) =>
-  emailjs.send(
-    EMAILJS.serviceId,
-    EMAILJS.templateId,
-    { to_email: toEmail, code },
-    { publicKey: EMAILJS.publicKey },
-  );
-
-export const sendCredentialsEmail = (toEmail, employeeID, accessKey) =>
-  emailjs.send(
-    EMAILJS.serviceId,
-    EMAILJS.credentialsTemplateId,
-    { to_email: toEmail, employee_id: employeeID, access_key: accessKey },
-    { publicKey: EMAILJS.publicKey },
-  );
 
 // ---------- session ----------
 

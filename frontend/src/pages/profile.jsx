@@ -12,15 +12,14 @@ import {
 import {
   employeeIDExists,
   employeeEmailExists,
-  createFirebaseEmployeeAccount,
   deleteFirebaseEmployeeAccount,
-  generatePersonalAccessKey,
-  createVerificationChallenge,
-  isVerificationCodeValid,
-  saveProfile,
-  sendVerificationEmail,
-  sendCredentialsEmail,
 } from "../services/auth";
+
+import {
+  sendVerificationCode,
+  verifyCode,
+  createEmployeeAccount,
+} from "../Api/authApi";
 
 import logo_2 from "../assets/logo-bg-remove.png";
 import DeleteAccount from "../components/dashboard/DeleteAccount";
@@ -52,8 +51,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const [isCheckingID, setIsCheckingID] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [isResendingCredentials, setIsResendingCredentials] =
-    useState(false);
 
   const [credentialsSent, setCredentialsSent] = useState(false);
 
@@ -286,13 +283,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     }
   };
 
-  // STEP 2: VERIFY EMAIL
-  // NOTE (security): this still compares the code against state held
-  // in the browser (`expectedCode`), which is readable via DevTools.
-  // A real fix requires the verification check to happen server-side
-  // (e.g. a Cloud Function that stores the code and validates it,
-  // returning only a pass/fail + short-lived token). That's outside
-  // what this component alone can fix — flagging it so it isn't lost.
+ 
   const handleVerify = async () => {
     setError("");
 
@@ -802,26 +793,8 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     </h3>
 
                     <p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">
-                      {credentialsSent
-                        ? `Your access key has been generated and emailed to ${email}.`
-                        : "Your account was created, but the credentials email hasn't gone out yet."}
+                      Your access key has been generated and emailed to {email}.
                     </p>
-
-                    {/* FIX: new — lets the user recover from a failed
-                        credentials email without losing the account
-                        or the key. */}
-                    {!credentialsSent && (
-                      <button
-                        type="button"
-                        onClick={handleResendCredentials}
-                        disabled={isResendingCredentials}
-                        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-[#A01A7D] disabled:opacity-60"
-                      >
-                        {isResendingCredentials
-                          ? "Resending..."
-                          : "Resend credentials email"}
-                      </button>
-                    )}
                   </div>
 
                   <div className="flex items-center justify-between border-t border-slate-100 pt-5">

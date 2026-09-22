@@ -46,8 +46,24 @@ export const verifyCode = (sessionToken, code) =>
   postJSON("/onboarding/verify-code", { sessionToken, code });
 
 // ---------- account creation (replaces createFirebaseEmployeeAccount + saveProfile) ----------
-export const createEmployeeAccount = (sessionToken, accessKey, profile) =>
-  postJSON("/onboarding/create-account", { sessionToken, accessKey, profile });
+// Calls create-account on the backend, then immediately signs the browser
+// into Firebase using the custom token returned in the response, so the
+// user ends up with a real Firebase session without being asked for their
+// credentials a second time.
+export const createEmployeeAccount = async (sessionToken, accessKey, profile) => {
+  const data = await postJSON("/onboarding/create-account", { sessionToken, accessKey, profile });
+
+  // data = { created: true, uid, customToken }
+  await setPersistence(firebaseAuth, browserSessionPersistence);
+  const result = await signInWithCustomToken(firebaseAuth, data.customToken);
+
+  return {
+    employeeID: profile?.employeeID || "",
+    email: result.user?.email || "",
+    emailVerified: result.user?.emailVerified ?? true,
+    name: profile?.employeeID || "",
+  };
+};
 
 // ---------- login (replaces authenticateEmployee's signInWithEmailAndPassword) ----------
 export const authenticateEmployee = async (employeeID, accessKey) => {

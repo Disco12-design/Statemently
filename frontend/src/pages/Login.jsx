@@ -18,7 +18,7 @@ import { useNavigate } from "react-router-dom";
 import loginImage from "../assets/login.jpg";
 import logo from "../assets/converted_images.jpeg";
 
-import { authenticateEmployee } from "../services/auth";
+import { authenticateEmployee } from "../Api/authApi";
 
 function Login({ onLogin }) {
   const navigate = useNavigate();
@@ -73,10 +73,10 @@ function Login({ onLogin }) {
 
       let message = "Invalid employee ID or access key.";
 
-      if (err.code === "auth/too-many-requests") {
-        message =
-          "Too many failed attempts. Please wait a few minutes before trying again.";
-      } else if (err.code === "auth/network-request-failed") {
+      if (err.status === 429) {
+        const mins = err.retryAfterSeconds ? Math.ceil(err.retryAfterSeconds / 60) : 15;
+        message = `Too many failed attempts. Please wait ${mins} minutes before trying again.`;
+      } else if (err.status === 0) {
         message = "Network error. Check your connection and try again.";
       }
 
