@@ -10,8 +10,6 @@ const profiles = require("../lib/profiles");
 
 const router = express.Router();
 
-// Tune these per endpoint. Identifier = `${req.ip}:${employeeID || "anon"}`
-// so a lockout is scoped to one attacker/account pair, not the whole app.
 const LIMITS = {
   "onboarding-key": { maxAttempts: 8, windowMs: 15 * 60 * 1000, lockoutMs: 30 * 60 * 1000 },
   "send-code": { maxAttempts: 5, windowMs: 15 * 60 * 1000, lockoutMs: 30 * 60 * 1000 },
@@ -21,24 +19,37 @@ const LIMITS = {
 
 const identifierFor = (req, employeeID) => `${req.ip}:${employeeID || "anon"}`;
 
+const rejectIfLocked = async (bucket, identifier, res) => {
+  const { locked, retryAfterSeconds } = await isLocked(bucket, identifier);
+  if (locked) {
+    res.status(429).json({ error: "Too many attempts. Try again later.", retryAfterSeconds });
+  }
+  return locked;
+};
+
+const requireSession = async (sessionToken, isValid, res, message = "Onboarding session invalid or expired. Start over.") => {
+  const session = await profiles.getOnboardingSession(sessionToken);
+  if (!session || !isValid(session)) {
+    res.status(401).json({ error: message });
+    return null;
+  }
+  return session;
+};
+
 // ---------- POST /onboarding/verify-key ----------
 router.post("/verify-key", async (req, res) => {
   const key = String(req.body?.key || "").trim();
   const identifier = identifierFor(req);
 
-  const { locked, retryAfterSeconds } = await isLocked("onboarding-key", identifier);
-  if (locked) {
-    return res.status(429).json({ error: "Too many attempts. Try again later.", retryAfterSeconds });
-  }
+  if (await rejectIfLocked("onboarding-key", identifier, res)) return;
 
   if (!key || key.length > 200) {
     await recordFailure("onboarding-key", identifier, LIMITS["onboarding-key"]);
     return res.status(400).json({ error: "Invalid onboarding key." });
   }
 
-  const snap = await getFirestore().collection("onboardingKeys").doc(key).get();
-
-  if (!snap.exists) {
+  const keySnap = await getFirestore().collection("onboardingKeys").doc(key).get();
+  if (!keySnap.exists) {
     await recordFailure("onboarding-key", identifier, LIMITS["onboarding-key"]);
     return res.status(400).json({ error: "Invalid onboarding key." });
   }
@@ -53,15 +64,12 @@ router.post("/send-code", async (req, res) => {
   const { sessionToken, employeeID, email } = req.body || {};
   const identifier = identifierFor(req, employeeID);
 
-  const { locked, retryAfterSeconds } = await isLocked("send-code", identifier);
-  if (locked) {
-    return res.status(429).json({ error: "Too many attempts. Try again later.", retryAfterSeconds });
-  }
+  if (await rejectIfLocked("send-code", identifier, res)) return;
 
-  const session = await profiles.getOnboardingSession(sessionToken);
-  if (!session || !session.keyValidated) {
+  const session = await requireSession(sessionToken, (s) => s.keyValidated, res);
+  if (!session) {
     await recordFailure("send-code", identifier, LIMITS["send-code"]);
-    return res.status(401).json({ error: "Onboarding session invalid or expired. Start over." });
+    return;
   }
 
   if (!employeeID || !email) {
@@ -69,7 +77,7 @@ router.post("/send-code", async (req, res) => {
   }
 
   if (await profiles.employeeIDExists(employeeID)) {
-    // Generic message - don't reveal existence directly either way.
+    // Generic message — don't reveal existence either way.
     return res.status(400).json({ error: "Unable to start verification for this employee ID." });
   }
 
@@ -77,12 +85,11 @@ router.post("/send-code", async (req, res) => {
   await profiles.storeVerificationCode(employeeID, code);
   await profiles.updateOnboardingSession(sessionToken, { employeeID, codeSentTo: email });
 
-  // Codes are hashed at rest (lib/profiles.js), so this is the only place
-  // you can see the plaintext code. TODO: remove this log before production.
+  // Codes are hashed at rest (lib/profiles.js) — this is the only
+  // place the plaintext code is visible. TODO: remove before production.
   console.log(`[dev] verification code for ${employeeID}: ${code}`);
 
   await sendVerificationEmail(email, code, emailjsPrivateKey.value());
-
   await clearAttempts("send-code", identifier);
   return res.json({ sent: true });
 });
@@ -91,20 +98,13 @@ router.post("/send-code", async (req, res) => {
 router.post("/verify-code", async (req, res) => {
   const { sessionToken, code } = req.body || {};
 
-  const session = await profiles.getOnboardingSession(sessionToken);
-  if (!session || !session.employeeID) {
-    return res.status(401).json({ error: "Onboarding session invalid or expired. Start over." });
-  }
+  const session = await requireSession(sessionToken, (s) => s.employeeID, res);
+  if (!session) return;
 
   const identifier = identifierFor(req, session.employeeID);
-
-  const { locked, retryAfterSeconds } = await isLocked("verify-code", identifier);
-  if (locked) {
-    return res.status(429).json({ error: "Too many attempts. Try again later.", retryAfterSeconds });
-  }
+  if (await rejectIfLocked("verify-code", identifier, res)) return;
 
   const ok = code && (await profiles.checkVerificationCode(session.employeeID, String(code).trim()));
-
   if (!ok) {
     await recordFailure("verify-code", identifier, LIMITS["verify-code"]);
     return res.status(400).json({ error: "Invalid or expired code." });
@@ -116,21 +116,46 @@ router.post("/verify-code", async (req, res) => {
 });
 
 // ---------- POST /onboarding/create-account ----------
+
+const getOrCreateAuthUser = async ({ session, sessionToken, employeeID, loginEmail, accessKey }) => {
+  if (session.uid) {
+    return getAuth().getUser(session.uid);
+  }
+
+  const userRecord = await getAuth().createUser({
+    email: loginEmail,
+    password: accessKey,
+    emailVerified: true, // already proved via the code step
+  });
+
+
+  await profiles.updateOnboardingSession(sessionToken, { uid: userRecord.uid });
+
+  return userRecord;
+};
+
+const sendCredentialsOnce = async ({ session, sessionToken, employeeID, accessKey }) => {
+  if (session.credentialsEmailSent) return;
+
+  await sendCredentialsEmail(session.codeSentTo, employeeID, accessKey, emailjsPrivateKey.value());
+  await profiles.updateOnboardingSession(sessionToken, { credentialsEmailSent: true });
+};
+
 router.post("/create-account", async (req, res) => {
   const { sessionToken, accessKey, profile } = req.body || {};
 
-  const session = await profiles.getOnboardingSession(sessionToken);
-  if (!session || !session.codeVerified || !session.employeeID) {
-    return res.status(401).json({ error: "Onboarding not complete. Start over." });
-  }
+  const session = await requireSession(
+    sessionToken,
+    (s) => s.codeVerified && s.employeeID,
+    res,
+    "Onboarding not complete. Start over."
+  );
+  if (!session) return;
 
   const employeeID = session.employeeID;
   const identifier = identifierFor(req, employeeID);
 
-  const { locked, retryAfterSeconds } = await isLocked("create-account", identifier);
-  if (locked) {
-    return res.status(429).json({ error: "Too many attempts. Try again later.", retryAfterSeconds });
-  }
+  if (await rejectIfLocked("create-account", identifier, res)) return;
 
   if (!accessKey || String(accessKey).length < 8) {
     await recordFailure("create-account", identifier, LIMITS["create-account"]);
@@ -140,11 +165,8 @@ router.post("/create-account", async (req, res) => {
   const loginEmail = profiles.loginEmailFor(employeeID);
 
   try {
-    const userRecord = await getAuth().createUser({
-      email: loginEmail,
-      password: accessKey,
-      emailVerified: true, // they already proved it via the code step
-    });
+    const userRecord = await getOrCreateAuthUser({ session, sessionToken, employeeID, loginEmail, accessKey });
+    const customToken = await getAuth().createCustomToken(userRecord.uid);
 
     await profiles.profileDocRef(employeeID).set({
       ...(profile || {}),
@@ -153,13 +175,11 @@ router.post("/create-account", async (req, res) => {
       emailVerified: true,
     });
 
-    await sendCredentialsEmail(session.codeSentTo, employeeID, accessKey, emailjsPrivateKey.value());
+    await sendCredentialsOnce({ session, sessionToken, employeeID, accessKey });
 
     await profiles.deleteVerificationChallenge(employeeID);
     await profiles.deleteOnboardingSession(sessionToken);
     await clearAttempts("create-account", identifier);
-
-    const customToken = await getAuth().createCustomToken(userRecord.uid);
 
     return res.json({ created: true, uid: userRecord.uid, customToken });
   } catch (err) {
@@ -170,8 +190,8 @@ router.post("/create-account", async (req, res) => {
     }
 
     console.error("create-account failed:", err);
-    return res.status(500).json({ error: "Failed to create account." });
+    return res.status(500).json({ error: "Failed to create account. Please try again." });
   }
 });
 
-module.exports = router;   
+module.exports = router;

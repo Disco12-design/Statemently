@@ -24,25 +24,24 @@ import {
 import logo_2 from "../assets/logo-bg-remove.png";
 import DeleteAccount from "../components/dashboard/DeleteAccount";
 
-
-
+const generateAccessKey = () => {
+  const bytes = new Uint8Array(9);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "A")
+    .replace(/\//g, "B")
+    .replace(/=/g, "");
+};
 
 function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const [step, setStep] = useState(1);
 
-  // NEW — toggles between the normal "logged in" card and the
-  // delete-account confirmation flow, both rendered from this file.
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
 
   const [verificationCode, setVerificationCode] = useState("");
-  // FIX: was a bare string with no expiry. Now holds
-  // { code, expiresAt } from createVerificationChallenge, so the
-  // "expires in 10 minutes" the UI promises is actually enforced via
-  // isVerificationCodeValid instead of being purely cosmetic text.
-  const [challenge, setChallenge] = useState(null);
 
   const [error, setError] = useState("");
 
@@ -54,20 +53,21 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
   const [credentialsSent, setCredentialsSent] = useState(false);
 
-  // Tracks whether the Firebase account has actually been created.
-  // Used to (a) stop users from rewinding and re-creating a second
-  // account, and (b) know whether cancel needs to clean anything up.
   const [accountCreated, setAccountCreated] = useState(false);
 
-  // The generated key is kept in state (not a throwaway local var) so
-  // that if the credentials email fails, we can retry sending the
-  // SAME key instead of generating a new one against an account that
-  // was already created with the old one.
   const [generatedAccessKey, setGeneratedAccessKey] = useState("");
 
+  // NEW — holds the { employeeID, email, emailVerified, name } object
+  // that createEmployeeAccount already returns once it's signed the
+  // browser in. handleFinishSetup uses this instead of re-deriving
+  // the same fields from local input state a second time.
+  const [createdProfile, setCreatedProfile] = useState(null);
+
+  const [sessionToken] = useState(() =>
+    sessionStorage.getItem("onboardingSessionToken")
+  );
+
   if (session?.user) {
-    // NEW — swap in the delete-account confirmation flow in place of
-    // the normal logged-in card, without leaving Profile.jsx.
     if (showDeleteAccount) {
       return (
         <DeleteAccount
@@ -124,12 +124,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                 Access credentials
               </p>
 
-              {/* FIX: removed hardcoded "STA-XXXXXXX" placeholder.
-                  We deliberately never re-display the raw access key
-                  here — it was only ever shown once, in the
-                  credentials email, which is the correct security
-                  behavior. This just states that plainly instead of
-                  showing fake data. */}
               <div className="mt-2 flex items-center gap-2">
                 <Mail className="size-4 text-slate-400" />
 
@@ -141,7 +135,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
             </div>
           </div>
 
-          {/* NEW — entry point into the delete-account flow */}
           <div className="mt-7 border-t border-white/10 pt-5">
             <button
               type="button"
@@ -156,13 +149,30 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     );
   }
 
-  // STEP 1: CHECK EMPLOYEE ID + EMAIL + SEND VERIFICATION CODE
+  const describeApiError = (err, fallback) => {
+    if (err?.status === 429) {
+      const seconds = err.retryAfterSeconds;
+      return seconds
+        ? `Too many attempts. Try again in about ${Math.ceil(seconds / 60)} minute(s).`
+        : "Too many attempts. Please try again later.";
+    }
+    if (err?.status === 0) {
+      return "Unable to reach the server. Please check your connection and try again.";
+    }
+    return err?.message || fallback;
+  };
+
   const handleStartVerification = async () => {
-    // Guard: don't let a rewind-and-resubmit create a second account
-    // for a session that already has one.
     if (accountCreated) {
       setError(
         "An account has already been created for this session. Please finish or cancel setup."
+      );
+      return;
+    }
+
+    if (!sessionToken) {
+      setError(
+        "Your onboarding session has expired or wasn't started properly. Please go back and re-enter the onboarding key."
       );
       return;
     }
@@ -177,7 +187,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       return;
     }
 
-    // Employee ID length
     if (trimmedUsername.length < 3) {
       setError("Employee ID must be at least 3 characters long.");
       return;
@@ -188,7 +197,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       return;
     }
 
-    // Employee ID characters
     if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
       setError(
         "Employee ID can only contain letters, numbers, hyphens (-), and underscores (_) and no spacing."
@@ -196,7 +204,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       return;
     }
 
-    // Basic email validation
     if (
       !trimmedEmail.includes("@") ||
       trimmedEmail.length < 5 ||
@@ -216,9 +223,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
         return;
       }
 
-      // FIX: also check the email isn't already registered to a
-      // different account. Previously only the employee ID was
-      // checked, so duplicate emails went through silently.
       const emailAlreadyExists = await employeeEmailExists(trimmedEmail);
 
       if (emailAlreadyExists) {
@@ -242,26 +246,22 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     setIsSendingCode(true);
 
     try {
-      const newChallenge = createVerificationChallenge();
+      await sendVerificationCode(sessionToken, trimmedUsername, trimmedEmail);
 
-      await sendVerificationEmail(trimmedEmail, newChallenge.code);
-
-      setChallenge(newChallenge);
       setVerificationCode("");
       setStep(2);
     } catch (err) {
       console.error("Failed to send verification email:", err);
-
-      setError(
-        "Couldn't send the verification email. Please try again."
-      );
+      setError(describeApiError(err, "Couldn't send the verification email. Please try again."));
     } finally {
       setIsSendingCode(false);
     }
   };
 
-  // RESEND VERIFICATION CODE
   const handleResendCode = async () => {
+    if (!sessionToken) return;
+
+    const trimmedUsername = username.trim();
     const trimmedEmail = email.trim().toLowerCase();
 
     setIsSendingCode(true);
@@ -269,170 +269,78 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     setError("");
 
     try {
-      const newChallenge = createVerificationChallenge();
-
-      await sendVerificationEmail(trimmedEmail, newChallenge.code);
-
-      setChallenge(newChallenge);
+      await sendVerificationCode(sessionToken, trimmedUsername, trimmedEmail);
     } catch (err) {
       console.error("Failed to resend code:", err);
-
-      setError("Couldn't resend the code. Please try again.");
+      setError(describeApiError(err, "Couldn't resend the code. Please try again."));
     } finally {
       setIsSendingCode(false);
     }
   };
 
- 
+  // STEP 2: VERIFY CODE, THEN CREATE THE ACCOUNT
+  //
+  // FIX: createEmployeeAccount already signs the browser in and
+  // returns a ready profile object (see authApi.js) — the separate
+  // authenticateEmployee() call that used to run right after this
+  // was a redundant second sign-in and its result was discarded.
+  // Removed; `result` is used directly instead.
   const handleVerify = async () => {
-    setError("");
-
-    if (!isVerificationCodeValid(challenge, verificationCode)) {
-      // FIX: distinguish "expired" from "wrong" now that expiry is
-      // actually checked, so users aren't told to re-check an email
-      // whose code has simply timed out.
-      const isExpired = challenge && Date.now() > challenge.expiresAt;
-
-      setError(
-        isExpired
-          ? "That code has expired. Please request a new one."
-          : "The verification code is incorrect. Please check your email and try again."
-      );
+    if (!sessionToken) {
+      setError("Your onboarding session has expired. Please start over.");
       return;
     }
 
+    setError("");
     setIsVerifying(true);
 
     try {
+      await verifyCode(sessionToken, verificationCode);
+
       const trimmedUsername = username.trim();
-      const trimmedEmail = email.trim().toLowerCase();
+      const newKey = generateAccessKey();
 
-      // NOTE: employeeIDExists only checks for a *saved profile* doc
-      // (written at the very end of setup), not whether a Firebase
-      // Auth account already exists for this ID — those are created
-      // earlier, right below. So this is just a cheap, optimistic
-      // pre-check for a nicer error message; it can't fully close the
-      // race window. The real, authoritative uniqueness guard is
-      // Firebase Auth itself, which throws auth/email-already-in-use
-      // from createFirebaseEmployeeAccount if the ID is genuinely
-      // taken — that's caught specifically below.
-      const looksFree = !(await employeeIDExists(trimmedUsername));
+      const result = await createEmployeeAccount(sessionToken, newKey, {
+        name: trimmedUsername,
+      });
 
-      if (!looksFree) {
-        setError(
-          "That employee ID was just taken by someone else. Please go back and choose a different one."
-        );
-        return;
-      }
-
-      const generatedKey = generatePersonalAccessKey();
-
-      await createFirebaseEmployeeAccount(trimmedUsername, generatedKey);
-
-      // FIX: mark the account as created and persist the key in
-      // state right after creation succeeds — regardless of whether
-      // the credentials email below succeeds. This is what makes
-      // "resend credentials" and "cancel cleans up" possible.
       setAccountCreated(true);
-      setGeneratedAccessKey(generatedKey);
+      setGeneratedAccessKey(newKey);
+      setCredentialsSent(true); // backend already sent the email
+      setCreatedProfile(result); // browser is now signed in as this user
 
-      try {
-        await sendCredentialsEmail(trimmedEmail, trimmedUsername, generatedKey);
-
-        setCredentialsSent(true);
-        setError("");
-        setStep(3);
-      } catch (err) {
-        console.error("Failed to send credentials email:", err);
-
-        setCredentialsSent(false);
-
-       
-        setStep(3);
-        setError(
-          "Your account was created, but the credentials email failed to send. Use the resend button below."
-        );
-      }
+      setStep(3);
     } catch (err) {
-      console.error("Failed to create Firebase employee account:", err);
+      console.error("Verification/account creation failed:", err);
 
-      // FIX: this is the real, authoritative uniqueness check (see
-      // note above employeeIDExists). Give a specific, actionable
-      // message instead of the generic fallback in this case.
-      if (err?.code === "auth/email-already-in-use") {
-        setError(
-          "That employee ID is already taken. Please go back and choose a different one."
-        );
+      if (err?.status === 401) {
+        setError("That code is invalid, expired, or your session timed out. Please request a new code.");
+      } else if (err?.status === 409) {
+        setError("That employee ID is already taken. Please go back and choose a different one.");
+      } else if (err?.status === 400 && !accountCreated) {
+        setError("The verification code is incorrect. Please check your email and try again.");
       } else {
-        setError("We couldn't complete the account setup. Please try again.");
+        setError(describeApiError(err, "We couldn't complete the account setup. Please try again."));
       }
     } finally {
       setIsVerifying(false);
     }
   };
 
-  // FIX: new — resend credentials without regenerating the key or
-  // recreating the account.
-  const handleResendCredentials = async () => {
-    const trimmedUsername = username.trim();
-    const trimmedEmail = email.trim().toLowerCase();
+  // No backend endpoint exists for resending credentials —
+  // /create-account sends the email exactly once, as part of account
+  // creation. Add POST /onboarding/resend-credentials if you need
+  // this, then wire it back in here.
+  const handleResendCredentials = null;
 
-    setIsResendingCredentials(true);
-    setError("");
-
-    try {
-      await sendCredentialsEmail(trimmedEmail, trimmedUsername, generatedAccessKey);
-
-      setCredentialsSent(true);
-    } catch (err) {
-      console.error("Failed to resend credentials email:", err);
-
-      setError("Still couldn't send the email. Please try again in a moment.");
-    } finally {
-      setIsResendingCredentials(false);
-    }
+  // FIX: uses createdProfile (what the browser actually signed in
+  // as) instead of re-deriving employeeID/email from local input
+  // state, which could theoretically drift from what the backend
+  // actually created.
+  const handleFinishSetup = () => {
+    onComplete?.({ profile: createdProfile });
   };
 
-  // STEP 3: FINISH SETUP
-  const handleFinishSetup = async () => {
-    setError("");
-    setIsFinishing(true);
-
-    try {
-      const trimmedUsername = username.trim();
-      const trimmedEmail = email.trim().toLowerCase();
-
-      await saveProfile({
-        employeeID: trimmedUsername,
-        email: trimmedEmail,
-        emailVerified: true,
-        name: trimmedUsername,
-      });
-
-      onComplete?.({
-        profile: {
-          employeeID: trimmedUsername,
-          email: trimmedEmail,
-          emailVerified: true,
-          name: trimmedUsername,
-        },
-      });
-    } catch (err) {
-      console.error("Failed to save profile:", err);
-
-      setError(
-        "Your account was created, but we couldn't save your profile. Please try again setting up your account."
-      );
-    } finally {
-      setIsFinishing(false);
-    }
-  };
-
-  // FIX: new — cancel now cleans up an orphaned Firebase account if
-  // one was created but profile setup was never finished. Previously
-  // `onCancel` was called directly with no cleanup at all, so
-  // cancelling after step 2 left a permanent orphaned account and
-  // burned that employee ID forever.
   const handleCancel = async () => {
     if (!accountCreated) {
       onCancel?.();
@@ -445,14 +353,8 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     try {
       await deleteFirebaseEmployeeAccount(username.trim());
     } catch (err) {
-      console.error(
-        "Failed to clean up orphaned account on cancel:",
-        err
-      );
+      console.error("Failed to clean up orphaned account on cancel:", err);
 
-      // We still let the user leave — but surface this clearly,
-      // since silent failure here is exactly how orphaned accounts
-      // happen. Consider logging this server-side for manual cleanup.
       setError(
         "Setup was cancelled, but we couldn't fully clean up the account. Please contact an admin if you try this employee ID again."
       );
@@ -506,7 +408,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
               </div>
             </div>
 
-            {/* Progress */}
             <div
               className="mt-8 flex items-center gap-2"
               aria-label="Profile setup progress"
@@ -514,9 +415,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                // FIX: once the account has actually been created,
-                // going back to step 1 and resubmitting would create
-                // a second orphaned account. Disable rewinding here.
                 disabled={accountCreated}
                 className={`flex items-center gap-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
                   step === 1
@@ -596,10 +494,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
               className="mt-9 space-y-5"
               onSubmit={(event) => event.preventDefault()}
             >
-              {/* ================================================= */}
-              {/* STEP 1 */}
-              {/* ================================================= */}
-
               {step === 1 && (
                 <>
                   <div>
@@ -615,9 +509,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                       in.
                     </p>
 
-                    {/* FIX: border-slate-950 (near-black) changed to
-                        border-slate-200 to match the rest of the
-                        page's input styling. */}
                     <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
                       <UserRound className="size-4 text-slate-400" />
 
@@ -688,10 +579,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                 </>
               )}
 
-              {/* ================================================= */}
-              {/* STEP 2 */}
-              {/* ================================================= */}
-
               {step === 2 && (
                 <>
                   <div>
@@ -721,8 +608,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     </label>
 
                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                      Use the six-digit code from your email. The code
-                      expires in 10 minutes.
+                      Use the six-digit code from your email.
                     </p>
 
                     <input
@@ -777,10 +663,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                 </>
               )}
 
-              {/* ================================================= */}
-              {/* STEP 3 */}
-              {/* ================================================= */}
-
               {step === 3 && (
                 <div className="space-y-5">
                   <div className="flex flex-col items-center rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-8 text-center">
@@ -801,7 +683,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      disabled={isFinishing}
+                      disabled={isFinishing || accountCreated}
                       className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-50"
                     >
                       <ChevronLeft className="size-4" />
@@ -825,14 +707,12 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
               )}
             </form>
 
-            {/* Error */}
             {error && (
               <p role="alert" className="mt-4 text-sm font-medium text-red-600">
                 {error}
               </p>
             )}
 
-            {/* Cancel */}
             {onCancel && (
               <button
                 type="button"
@@ -847,10 +727,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
             )}
           </div>
         </section>
-
-        {/* ===================================================== */}
-        {/* RIGHT SIDEBAR */}
-        {/* ===================================================== */}
 
         <aside className="space-y-4">
           <section className="rounded-2xl bg-slate-900 p-6 text-white shadow-sm">

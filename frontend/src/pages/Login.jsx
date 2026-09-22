@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import {
   IdCard,
@@ -7,11 +6,8 @@ import {
   EyeOff,
   LogIn,
   UserPlus,
-  FileSearch,
-  Landmark,
-  BadgeCheck,
-  LoaderCircle,
   ShieldCheck,
+  LoaderCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
@@ -19,6 +15,28 @@ import loginImage from "../assets/login.jpg";
 import logo from "../assets/converted_images.jpeg";
 
 import { authenticateEmployee } from "../Api/authApi";
+
+// Missing credentials, checked before any network call.
+const validateCredentials = (employeeID, accessKey) => {
+  if (!employeeID) return "Please enter your employee ID.";
+  if (!accessKey) return "Please enter your access key.";
+  return null;
+};
+
+
+const describeLoginError = (err) => {
+  if (err.code === "auth/network-request-failed") {
+    return "Network error while completing sign-in. Check your connection and try again.";
+  }
+  if (err.status === 429) {
+    const mins = err.retryAfterSeconds ? Math.ceil(err.retryAfterSeconds / 60) : 15;
+    return `Too many failed attempts. Please wait ${mins} minutes before trying again.`;
+  }
+  if (err.status === 0) {
+    return "Network error. Check your connection and try again.";
+  }
+  return "Invalid employee ID or access key.";
+};
 
 function Login({ onLogin }) {
   const navigate = useNavigate();
@@ -29,59 +47,37 @@ function Login({ onLogin }) {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  const fail = (message) => {
+    setError(message);
+    toast.error(message);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
 
-    const normalizedEmployeeID = employeeID.trim();
-    const normalizedAccessKey = accessKey.trim();
+    const trimmedEmployeeID = employeeID.trim();
+    const trimmedAccessKey = accessKey.trim();
 
-    if (!normalizedEmployeeID) {
-      const message = "Please enter your employee ID.";
-      setError(message);
-      toast.warning(message);
-      return;
-    }
-
-    if (!normalizedAccessKey) {
-      const message = "Please enter your access key.";
-      setError(message);
-      toast.warning(message);
+    const validationError = validateCredentials(trimmedEmployeeID, trimmedAccessKey);
+    if (validationError) {
+      setError(validationError);
+      toast.warning(validationError);
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const profile = await authenticateEmployee(
-        normalizedEmployeeID,
-        normalizedAccessKey
-      );
-
+      const profile = await authenticateEmployee(trimmedEmployeeID, trimmedAccessKey);
       const result = await onLogin({ profile });
 
       if (!result?.success) {
-        const message =
-          result?.message || "Invalid employee ID or access key.";
-
-        setError(message);
-        toast.error(message);
-        return;
+        fail(result?.message || "Invalid employee ID or access key.");
       }
     } catch (err) {
       console.error("Login failed:", err);
-
-      let message = "Invalid employee ID or access key.";
-
-      if (err.status === 429) {
-        const mins = err.retryAfterSeconds ? Math.ceil(err.retryAfterSeconds / 60) : 15;
-        message = `Too many failed attempts. Please wait ${mins} minutes before trying again.`;
-      } else if (err.status === 0) {
-        message = "Network error. Check your connection and try again.";
-      }
-
-      setError(message);
-      toast.error(message);
+      fail(describeLoginError(err));
     } finally {
       setIsLoading(false);
     }
@@ -93,14 +89,9 @@ function Login({ onLogin }) {
         {/* ================= LEFT SIDE ================= */}
         <section className="flex min-h-155 flex-col justify-between border border-slate-200/60 bg-linear-to-b from-white via-white to-[#F7F5EE] p-6 shadow-sm sm:p-10 md:p-8 lg:min-h-155 lg:p-14">
           <div>
-            {/* Brand */}
             <div className="mb-8 flex items-center gap-3 sm:mb-10">
               <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:size-12">
-                <img
-                  src={logo}
-                  alt="AV Thomas & Associates logo"
-                  className="size-full object-cover"
-                />
+                <img src={logo} alt="AV Thomas & Associates logo" className="size-full object-cover" />
               </div>
 
               <div className="min-w-0">
@@ -110,7 +101,6 @@ function Login({ onLogin }) {
               </div>
             </div>
 
-            {/* Heading */}
             <div className="mb-7 sm:mb-8">
               <h1 className="text-4xl font-normal tracking-tight text-slate-900 sm:text-4xl">
                 Welcome Back
@@ -123,9 +113,7 @@ function Login({ onLogin }) {
               </p>
             </div>
 
-            {/* Login form */}
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Employee ID */}
               <div className="relative flex items-center rounded-full border border-slate-200 bg-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition-all duration-200 focus-within:border-black focus-within:ring-1 focus-within:ring-black focus-within:shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
                 <div className="flex items-center pl-3 pr-2 sm:pl-4">
                   <div className="flex size-8 items-center justify-center rounded-full border border-slate-200/70 bg-slate-50">
@@ -138,10 +126,7 @@ function Login({ onLogin }) {
                   value={employeeID}
                   onChange={(event) => {
                     setEmployeeID(event.target.value);
-
-                    if (error) {
-                      setError("");
-                    }
+                    if (error) setError("");
                   }}
                   autoComplete="username"
                   placeholder="Employee ID"
@@ -149,7 +134,6 @@ function Login({ onLogin }) {
                 />
               </div>
 
-              {/* Access Key */}
               <div className="relative flex items-center rounded-full border border-slate-200 bg-white shadow-[0_4px_14px_rgba(0,0,0,0.35)] transition-all duration-200 focus-within:border-black focus-within:ring-1 focus-within:ring-black focus-within:shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
                 <div className="flex items-center pl-3 pr-2 sm:pl-4">
                   <div className="flex size-8 items-center justify-center rounded-full border border-slate-200/70 bg-slate-50">
@@ -162,10 +146,7 @@ function Login({ onLogin }) {
                   value={accessKey}
                   onChange={(event) => {
                     setAccessKey(event.target.value);
-
-                    if (error) {
-                      setError("");
-                    }
+                    if (error) setError("");
                   }}
                   autoComplete="current-password"
                   placeholder="Access Key"
@@ -176,30 +157,19 @@ function Login({ onLogin }) {
                   type="button"
                   onClick={() => setShowAccessKey((previous) => !previous)}
                   className="absolute right-3 flex size-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none sm:right-4"
-                  aria-label={
-                    showAccessKey ? "Hide access key" : "Show access key"
-                  }
+                  aria-label={showAccessKey ? "Hide access key" : "Show access key"}
                 >
-                  {showAccessKey ? (
-                    <EyeOff size={17} />
-                  ) : (
-                    <Eye size={17} />
-                  )}
+                  {showAccessKey ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
 
-              {/* Error */}
               {error && (
-                <div
-                  className="flex items-center gap-2 px-2 text-sm text-red-600"
-                  role="alert"
-                >
+                <div className="flex items-center gap-2 px-2 text-sm text-red-600" role="alert">
                   <ShieldCheck size={15} />
                   <span>{error}</span>
                 </div>
               )}
 
-              {/* Login */}
               <button
                 type="submit"
                 disabled={isLoading}
@@ -218,7 +188,6 @@ function Login({ onLogin }) {
                 )}
               </button>
 
-              {/* Signup */}
               <p className="mt-4 flex items-center justify-center gap-4 text-xs text-slate-500">
                 Don&apos;t have an account?
                 <button
@@ -235,24 +204,15 @@ function Login({ onLogin }) {
         </section>
 
         {/* ================= RIGHT SIDE ================= */}
-       
         <section className="relative hidden min-h-105 overflow-hidden border border-slate-200/50 bg-slate-900 shadow-sm md:block lg:min-h-155">
-          <img
-            src={loginImage}
-            alt="Financial statement desk"
-            className="h-full w-full object-cover object-center"
-          />
-
-          {/* Gradient */}
+          <img src={loginImage} alt="Financial statement desk" className="h-full w-full object-cover object-center" />
           <div className="absolute inset-0 bg-linear-to-t from-black/70 via-transparent to-black/20" />
 
-          {/* Bottom badge */}
-            <div className="absolute bottom-2 left-4 right-4 flex items-center justify-between gap-2 rounded-2xl border border-white/20 bg-white/10 p-3 text-white backdrop-blur-md sm:bottom-6 sm:left-6 sm:right-6 sm:p-3.5 lg:bottom-8 lg:left-8 lg:right-8 lg:gap-3 lg:p-4">
+          <div className="absolute bottom-2 left-4 right-4 flex items-center justify-between gap-2 rounded-2xl border border-white/20 bg-white/10 p-3 text-white backdrop-blur-md sm:bottom-6 sm:left-6 sm:right-6 sm:p-3.5 lg:bottom-8 lg:left-8 lg:right-8 lg:gap-3 lg:p-4">
             <div className="min-w-0">
               <p className="truncate text-[11px] font-semibold text-white/90 sm:text-xs">
                 Statement Analysis Workspace
               </p>
-
               <p className="mt-0.5 text-[9px] text-white/70 sm:text-[10px] lg:text-[11px]">
                 5 SA Banks Automated OCR
               </p>
@@ -270,4 +230,3 @@ function Login({ onLogin }) {
 }
 
 export default Login;
-

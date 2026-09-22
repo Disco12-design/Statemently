@@ -45,11 +45,7 @@ export const sendVerificationCode = (sessionToken, employeeID, email) =>
 export const verifyCode = (sessionToken, code) =>
   postJSON("/onboarding/verify-code", { sessionToken, code });
 
-// ---------- account creation (replaces createFirebaseEmployeeAccount + saveProfile) ----------
-// Calls create-account on the backend, then immediately signs the browser
-// into Firebase using the custom token returned in the response, so the
-// user ends up with a real Firebase session without being asked for their
-// credentials a second time.
+
 export const createEmployeeAccount = async (sessionToken, accessKey, profile) => {
   const data = await postJSON("/onboarding/create-account", { sessionToken, accessKey, profile });
 
