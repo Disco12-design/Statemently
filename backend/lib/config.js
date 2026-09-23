@@ -9,8 +9,7 @@ const EMAILJS = {
   publicKey: process.env.EMAILJS_PUBLIC_KEY || "",
 };
 
-// FIX: plain process.env read instead of defineSecret, so it
-// actually resolves from .env when running via `node server.js`.
+
 const emailjsPrivateKey = { value: () => process.env.EMAILJS_PRIVATE_KEY || "" };
 
 module.exports = { firebaseWebApiKey, emailjsPrivateKey, EMAILJS };

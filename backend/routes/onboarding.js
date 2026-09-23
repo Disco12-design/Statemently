@@ -14,8 +14,7 @@ const profiles = require("../lib/profiles");
 
 const router = express.Router();
 
-// Tune these per endpoint. Identifier = `${req.ip}:${employeeID || "anon"}`
-// so a lockout is scoped to one attacker/account pair, not the whole app.
+
 const LIMITS = {
   "onboarding-key": {
     maxAttempts: 8,
@@ -51,12 +50,10 @@ router.post("/verify-key", async (req, res) => {
     identifier,
   );
   if (locked) {
-    return res
-      .status(429)
-      .json({
-        error: "Too many attempts. Try again later.",
-        retryAfterSeconds,
-      });
+    return res.status(429).json({
+      error: "Too many attempts. Try again later.",
+      retryAfterSeconds,
+    });
   }
 
   if (!key || key.length > 200) {
@@ -83,12 +80,10 @@ router.post("/send-code", async (req, res) => {
 
   const { locked, retryAfterSeconds } = await isLocked("send-code", identifier);
   if (locked) {
-    return res
-      .status(429)
-      .json({
-        error: "Too many attempts. Try again later.",
-        retryAfterSeconds,
-      });
+    return res.status(429).json({
+      error: "Too many attempts. Try again later.",
+      retryAfterSeconds,
+    });
   }
 
   const session = await profiles.getOnboardingSession(sessionToken);
@@ -145,12 +140,10 @@ router.post("/verify-code", async (req, res) => {
     identifier,
   );
   if (locked) {
-    return res
-      .status(429)
-      .json({
-        error: "Too many attempts. Try again later.",
-        retryAfterSeconds,
-      });
+    return res.status(429).json({
+      error: "Too many attempts. Try again later.",
+      retryAfterSeconds,
+    });
   }
 
   const ok =
@@ -189,12 +182,10 @@ router.post("/create-account", async (req, res) => {
     identifier,
   );
   if (locked) {
-    return res
-      .status(429)
-      .json({
-        error: "Too many attempts. Try again later.",
-        retryAfterSeconds,
-      });
+    return res.status(429).json({
+      error: "Too many attempts. Try again later.",
+      retryAfterSeconds,
+    });
   }
 
   if (!accessKey || String(accessKey).length < 8) {
@@ -211,6 +202,7 @@ router.post("/create-account", async (req, res) => {
       emailVerified: true, // they already proved it via the code step
     });
 
+    
     await profiles.profileDocRef(employeeID).set({
       ...(profile || {}),
       employeeID,
