@@ -751,14 +751,6 @@ function Reader() {
     return { transactions: result, bank: bankToUse }
   }
 
-  // --- Store (Firestore) ---
-  // Only lightweight metadata is ever sent to Firestore: filename, bank,
-  // transaction count, and a timestamp. The extracted PDF text and the
-  // full transaction list (dates, descriptions, debit/credit, balances)
-  // stay in browser state for the lifetime of this component and are
-  // never written to Firestore — they're only used to render the table
-  // above and to build the CSV/Excel export client-side.
-
   const storeHistoryEntry = async (analysis) => {
     if (!selectedFile) return null
 
@@ -1116,9 +1108,7 @@ function Reader() {
   const fileSize = selectedFile ? (selectedFile.size / 1024 / 1024).toFixed(2) : '0.00'
   const hasCompletedFullExport = completedSteps.includes(5)
 
-  // =======================================================
-  // RENDER
-  // =======================================================
+
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-8">

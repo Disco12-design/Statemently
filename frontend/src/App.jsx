@@ -19,9 +19,6 @@ function App() {
   const [justLoggedIn, setJustLoggedIn] = useState(false);
 
   // Firebase is now the ONLY source of truth for session state.
-  // Every time Firebase's auth state changes (login, logout, token
-  // refresh, tab reopened) this rebuilds `session` from scratch —
-  // nothing is ever read from or written to browser storage.
   useEffect(() => {
     const unsubscribe = firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
       if (!firebaseUser) {
@@ -31,9 +28,8 @@ function App() {
         return;
       }
 
+    
       if (firebaseUser.isAnonymous) {
-        // Temporary onboarding account — access key accepted, but the
-        // employee hasn't finished setting up their profile yet.
         setSession({ onboarding: true });
         setIsAuthReady(true);
         return;
@@ -52,7 +48,7 @@ function App() {
                 email: firebaseUser.email,
               },
             }
-          : { onboarding: true } // safety net: signed in but no profile doc saved
+          : { onboarding: true } 
       );
       setIsAuthReady(true);
     });
@@ -60,21 +56,14 @@ function App() {
     return unsubscribe;
   }, []);
 
-  // Called after a successful login, or after Signup.jsx starts
-  // onboarding. Firebase already updated its own auth state by this
-  // point (onAuthStateChanged above will fire on its own), so this
-  // just needs to send the user to the right screen.
+ // 
   const handleLogin = ({ onboarding, profile } = {}) => {
     if (onboarding) {
       navigate("/profile", { replace: true });
       return { success: true };
     }
 
-    // Linking the anonymous onboarding account to a real email/password
-    // account does NOT fire onAuthStateChanged (the user stays "signed
-    // in" the whole time from Firebase's point of view). So instead of
-    // waiting for an event that will never come, update the session
-    // directly from the profile we already have in hand.
+  
     if (profile) {
       setSession({
         user: {
