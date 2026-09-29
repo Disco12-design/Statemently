@@ -61,6 +61,12 @@ export const createEmployeeAccount = async (sessionToken, accessKey, profile) =>
   };
 };
 
+export const finishSetup = (sessionToken, profile) =>
+  postJSON("/onboarding/finish-setup", { sessionToken, profile });
+
+export const cancelSetup = (sessionToken) =>
+  postJSON("/onboarding/cancel-setup", { sessionToken });
+
 // ---------- login (replaces authenticateEmployee's signInWithEmailAndPassword) ----------
 export const authenticateEmployee = async (employeeID, accessKey) => {
   const { customToken } = await postJSON("/auth/login", { employeeID, accessKey });

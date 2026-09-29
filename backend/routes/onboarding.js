@@ -202,12 +202,13 @@ router.post("/create-account", async (req, res) => {
       emailVerified: true, // they already proved it via the code step
     });
 
-    
     await profiles.profileDocRef(employeeID).set({
       ...(profile || {}),
       employeeID,
       email: session.codeSentTo,
       emailVerified: true,
+      status: "pending",
+      pendingCleanupAt: Date.now() + 60 * 60 * 1000,
     });
 
     await sendCredentialsEmail(
@@ -217,8 +218,6 @@ router.post("/create-account", async (req, res) => {
       emailjsPrivateKey.value(),
     );
 
-    await profiles.deleteVerificationChallenge(employeeID);
-    await profiles.deleteOnboardingSession(sessionToken);
     await clearAttempts("create-account", identifier);
 
     const customToken = await getAuth().createCustomToken(userRecord.uid);
@@ -235,6 +234,70 @@ router.post("/create-account", async (req, res) => {
 
     console.error("create-account failed:", err);
     return res.status(500).json({ error: "Failed to create account." });
+  }
+});
+
+// ---------- POST /onboarding/cancel-setup ----------
+router.post("/cancel-setup", async (req, res) => {
+  const { sessionToken } = req.body || {};
+
+  const session = await profiles.getOnboardingSession(sessionToken);
+  if (!session || !session.employeeID) {
+    return res.status(401).json({ error: "Invalid session." });
+  }
+
+  const employeeID = session.employeeID;
+  const loginEmail = profiles.loginEmailFor(employeeID);
+
+  try {
+    const userRecord = await getAuth().getUserByEmail(loginEmail).catch(() => null);
+    if (userRecord) {
+      await getAuth().deleteUser(userRecord.uid);
+    }
+    await profiles.profileDocRef(employeeID).delete();
+    await profiles.deleteVerificationChallenge(employeeID);
+    await profiles.deleteOnboardingSession(sessionToken);
+
+    return res.json({ cancelled: true });
+  } catch (err) {
+    console.error("cancel-setup failed:", err);
+    return res.status(500).json({ error: "Failed to cancel setup." });
+  }
+});
+
+// ---------- POST /onboarding/finish-setup ----------
+router.post("/finish-setup", async (req, res) => {
+  const { sessionToken, profile } = req.body || {};
+
+  const session = await profiles.getOnboardingSession(sessionToken);
+  if (!session || !session.codeVerified || !session.employeeID) {
+    return res
+      .status(401)
+      .json({ error: "Onboarding session invalid or expired." });
+  }
+
+  const employeeID = session.employeeID;
+
+  try {
+    const FieldValue = require("firebase-admin/firestore").FieldValue;
+    
+    await profiles.profileDocRef(employeeID).update({
+      ...(profile || {}),
+      employeeID,
+      email: session.codeSentTo,
+      emailVerified: true,
+      name: (profile && profile.name) || employeeID,
+      status: "active",
+      pendingCleanupAt: FieldValue.delete(),
+    });
+
+    await profiles.deleteVerificationChallenge(employeeID);
+    await profiles.deleteOnboardingSession(sessionToken);
+
+    return res.json({ finished: true });
+  } catch (err) {
+    console.error("finish-setup failed:", err);
+    return res.status(500).json({ error: "Failed to finish setup." });
   }
 });
 

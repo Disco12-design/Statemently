@@ -9,12 +9,12 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { deleteFirebaseEmployeeAccount } from "../services/auth";
-
 import {
   sendVerificationCode,
   verifyCode,
   createEmployeeAccount,
+  finishSetup,
+  cancelSetup,
 } from "../Api/authApi";
 
 import logo_2 from "../assets/logo-bg-remove.png";
@@ -329,13 +329,30 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     }
   };
 
-  const handleFinishSetup = () => {
-    onComplete?.({
-      profile: createdProfile,
-    });
+  const handleFinishSetup = async () => {
+    setError("");
+    setIsFinishing(true);
+    
+    try {
+      await finishSetup(sessionToken, createdProfile);
+      
+      // Cleanup token from sessionStorage
+      sessionStorage.removeItem("onboardingSessionToken");
+      
+      onComplete?.({
+        profile: createdProfile,
+      });
+    } catch (err) {
+      console.error("finishSetup failed:", err);
+      setError("Failed to finalize profile setup. Please try again.");
+    } finally {
+      setIsFinishing(false);
+    }
   };
 
   const handleCancel = async () => {
+    sessionStorage.removeItem("onboardingSessionToken");
+
     if (!accountCreated) {
       onCancel?.();
       return;
@@ -345,7 +362,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     setError("");
 
     try {
-      await deleteFirebaseEmployeeAccount(username.trim());
+      await cancelSetup(sessionToken);
     } catch (err) {
       console.error(
         "Failed to clean up orphaned account on cancel:",

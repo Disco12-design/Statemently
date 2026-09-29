@@ -61,6 +61,39 @@ exports.api = onRequest(
   app,
 );
 
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
+
+exports.cleanupAbandonedAccounts = onSchedule("every 1 hours", async (event) => {
+  const db = getFirestore();
+  const auth = getAuth();
+  
+  const now = Date.now();
+  const snapshot = await db.collection("profiles")
+    .where("pendingCleanupAt", "<=", now)
+    .get();
+
+  for (const doc of snapshot.docs) {
+    const employeeID = doc.data().employeeID || doc.id;
+    // By convention in profiles.js, doc.id is the login email.
+    const email = doc.id; 
+
+    try {
+      const userRecord = await auth.getUserByEmail(email);
+      await auth.deleteUser(userRecord.uid);
+      console.log(`Deleted abandoned auth user for ${employeeID}`);
+    } catch (err) {
+      if (err.code !== "auth/user-not-found") {
+        console.error(`Error deleting auth user for ${employeeID}:`, err);
+      }
+    }
+    
+    await doc.ref.delete();
+    console.log(`Deleted abandoned profile doc for ${employeeID}`);
+  }
+});
+
 if (require.main === module) {
   const PORT = process.env.PORT || 5001;
   app.listen(PORT, () => {
