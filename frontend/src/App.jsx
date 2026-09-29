@@ -56,7 +56,7 @@ function App() {
     return unsubscribe;
   }, []);
 
- // 
+ // logging to the profile section
   const handleLogin = ({ onboarding, profile } = {}) => {
     if (onboarding) {
       navigate("/profile", { replace: true });
