@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowRight,
   Check,
@@ -16,6 +16,8 @@ import {
   finishSetup,
   cancelSetup,
 } from "../Api/authApi";
+
+import { deleteFirebaseEmployeeAccount } from "../services/auth";
 
 import logo_2 from "../assets/logo-bg-remove.png";
 import DeleteAccount from "../components/dashboard/DeleteAccount";
@@ -55,6 +57,33 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const [sessionToken] = useState(() =>
     sessionStorage.getItem("onboardingSessionToken")
   );
+
+  // Best-effort cleanup on tab/browser close or visibility change
+  // This is a safety net; the Cancel button is the primary cleanup mechanism
+  // Note: Browsers may stop requests during tab close, so this is not reliable
+  useEffect(() => {
+    if (!accountCreated || !username) return;
+
+    const handleBeforeUnload = (event) => {
+      // Best-effort async cleanup (may not complete)
+      deleteFirebaseEmployeeAccount(username).catch(() => {});
+    };
+
+    const handleVisibilityChange = () => {
+      // If the tab becomes hidden/closed, attempt cleanup
+      if (document.hidden && accountCreated) {
+        deleteFirebaseEmployeeAccount(username).catch(() => {});
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [accountCreated, username]);
 
   if (session?.user) {
     if (showDeleteAccount) {

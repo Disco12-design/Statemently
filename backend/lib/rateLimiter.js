@@ -33,11 +33,17 @@ const computeNextState = (data, now, { maxAttempts, windowMs, lockoutMs }) => {
   const count = windowExpired ? 1 : (data.count || 0) + 1;
   const locked = count > maxAttempts;
 
+  // expiresAt is set to the later of: lockout expiration or window expiration
+  // This ensures the document is kept as long as it's needed
+  const lockoutExpiry = locked ? now + lockoutMs : now + windowMs;
+  const expiresAt = Math.max(lockoutExpiry, windowExpired ? now + windowMs : (data?.expiresAt || now + windowMs));
+
   return {
     count,
     windowStart: windowExpired ? now : data.windowStart,
     lockedUntil: locked ? now + lockoutMs : null,
     locked,
+    expiresAt,
   };
 };
 
@@ -57,12 +63,13 @@ const incrementAttempts = (type, identifier, opts, { respectLock }) => {
       if (lock.locked) return lock;
     }
 
-    const { count, windowStart, lockedUntil, locked } = computeNextState(data, now, opts);
+    const { count, windowStart, lockedUntil, locked, expiresAt } = computeNextState(data, now, opts);
 
     tx.set(ref, {
       count,
       windowStart,
       lockedUntil,
+      expiresAt,
       updatedAt: FieldValue.serverTimestamp(),
     });
 
@@ -98,4 +105,4 @@ const clearAttempts = async (type, identifier) => {
   }
 };
 
-module.exports = { isLocked, reserveAttempt, recordFailure, clearAttempts };
+module.exports = { isLocked, recordFailure, clearAttempts };

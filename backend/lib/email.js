@@ -9,7 +9,6 @@ const send = async ({ templateId, params, privateKey }) => {
 
 
   if (process.env.SKIP_EMAIL_SEND === "true") {
-    console.log(`[dev] would send template ${templateId} with params:`, params);
     return;
   }
 

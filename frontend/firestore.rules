@@ -7,6 +7,30 @@ service cloud.firestore {
       allow read, write: if false;
     }
     
+    // TEMPORARY: onboarding sessions with TTL
+    // TTL Policy: 30-minute expiration via expiresAt field
+    // Automatically deletes expired documents to prevent accumulation
+    // See: FIRESTORE_TTL_SETUP.md for configuration
+    match /onboardingSessions/{sessionToken} {
+      allow read, write: if false;  // Server-side only
+    }
+    
+    // TEMPORARY: verification challenges with TTL
+    // TTL Policy: 10-minute expiration via expiresAt field
+    // Stores hashed verification codes (never plaintext)
+    // See: FIRESTORE_TTL_SETUP.md for configuration
+    match /verificationChallenges/{employeeId} {
+      allow read, write: if false;  // Server-side only
+    }
+    
+    // TEMPORARY: rate limit tracking with TTL
+    // TTL Policy: 15+ minute expiration via expiresAt field
+    // Tracks login/auth attempt limits to prevent brute force
+    // See: FIRESTORE_TTL_SETUP.md for configuration
+    match /rateLimits/{limitId} {
+      allow read, write: if false;  // Server-side only
+    }
+    
     // SECURITY FIX: onboarding key lives only as a document ID here (set manually
     // via Firebase console), never in client code. "get" lets an unauthenticated
     // client check whether its guess exists; "list"/"write" stay denied so the

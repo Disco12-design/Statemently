@@ -114,8 +114,6 @@ router.post("/send-code", async (req, res) => {
     codeSentTo: email,
   });
 
-  console.log(`[dev] verification code for ${employeeID}: ${code}`);
-
   await sendVerificationEmail(email, code, emailjsPrivateKey.value());
 
   await clearAttempts("send-code", identifier);

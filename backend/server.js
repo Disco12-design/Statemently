@@ -15,14 +15,8 @@ const authRoutes = require("./routes/auth");
 // Initialize Firebase Admin SDK with service account key if available, otherwise use default credentials.
 const serviceAccountPath = path.join(__dirname, "serviceAccountKey.json");
 if (fs.existsSync(serviceAccountPath)) {
-  console.log(
-    `Found serviceAccountKey.json at ${serviceAccountPath} — using it for Admin SDK credentials.`,
-  );
   initializeApp({ credential: cert(require(serviceAccountPath)) });
 } else {
-  console.log(
-    `No serviceAccountKey.json found at ${serviceAccountPath} — falling back to default credentials (this only works when deployed, not locally).`,
-  );
   initializeApp();
 }
 
@@ -82,7 +76,6 @@ exports.cleanupAbandonedAccounts = onSchedule("every 1 hours", async (event) => 
     try {
       const userRecord = await auth.getUserByEmail(email);
       await auth.deleteUser(userRecord.uid);
-      console.log(`Deleted abandoned auth user for ${employeeID}`);
     } catch (err) {
       if (err.code !== "auth/user-not-found") {
         console.error(`Error deleting auth user for ${employeeID}:`, err);
@@ -90,14 +83,10 @@ exports.cleanupAbandonedAccounts = onSchedule("every 1 hours", async (event) => 
     }
     
     await doc.ref.delete();
-    console.log(`Deleted abandoned profile doc for ${employeeID}`);
   }
 });
 
 if (require.main === module) {
   const PORT = process.env.PORT || 5001;
-  app.listen(PORT, () => {
-    console.log(`Local test server running at http://localhost:${PORT}`);
-    console.log(`Try: http://localhost:${PORT}/test`);
-  });
+  app.listen(PORT, () => {});
 }
