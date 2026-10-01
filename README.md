@@ -61,7 +61,7 @@ Every bank structures its statements differently, so instead of one big parser t
        └─────────────┼─────────────┘
                      ▼
                Transaction
-                  Analysis
+                  Analysis     
                      │
                      ▼
                 Validation

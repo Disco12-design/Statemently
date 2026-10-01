@@ -28,7 +28,6 @@ function App() {
         return;
       }
 
-    
       if (firebaseUser.isAnonymous) {
         setSession({ onboarding: true });
         setIsAuthReady(true);

@@ -18,7 +18,6 @@ import {
 } from "../Api/authApi";
 
 import { deleteFirebaseEmployeeAccount } from "../services/auth";
-
 import logo_2 from "../assets/logo-bg-remove.png";
 import DeleteAccount from "../components/dashboard/DeleteAccount";
 

@@ -1469,6 +1469,7 @@ function PipelineStep({ number, title, description, currentStep, completed, onCl
   const isCurrent = currentStep === Number(number)
   const isAvailable = completed || isCurrent
 
+  
   return (
     <button
       type="button"
