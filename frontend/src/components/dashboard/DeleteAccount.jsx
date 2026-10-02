@@ -127,7 +127,7 @@ function DeleteAccount({ session, onDeleted, onCancel }) {
             </label>
 
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              For your security, re-enter your access key to proceed.
+              For your security, re-enter your access key that was emailed to you when creating the account in order to proceed.
             </p>
 
             <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)] focus-within:border-red-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-red-50">

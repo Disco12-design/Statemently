@@ -55,7 +55,7 @@ function Sidebar({ onLogout }) {
               alt="Statemently logo"
               className="size-7 shrink-0 rounded-md object-cover"
             />
-            <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently</p>
+            <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently-AVT</p>
           </div>
 
           {/* Balances the hamburger button so the title stays visually centered */}
@@ -104,7 +104,7 @@ function Sidebar({ onLogout }) {
             alt="Statemently logo"
             className="size-8 shrink-0 rounded-md object-cover"
           />
-          <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently</p>
+          <p className="text-sm font-semibold tracking-tight text-slate-800">Statemently-AVT</p>
         </div>
 
         {/* Navigation Links */}
