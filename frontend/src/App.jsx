@@ -47,7 +47,7 @@ function App() {
                 email: firebaseUser.email,
               },
             }
-          : { onboarding: true } 
+          : { onboarding: true }
       );
       setIsAuthReady(true);
     });
@@ -55,14 +55,16 @@ function App() {
     return unsubscribe;
   }, []);
 
- // logging to the profile section
+  // CHANGE: comment corrected (CodeRabbit). Called after a successful login,
+  // or when onboarding finishes.
+  // - onboarding: true -> no saved profile yet, so go to /profile to finish setup.
+  // - otherwise        -> save the profile in session state and go to /dashboard.
   const handleLogin = ({ onboarding, profile } = {}) => {
     if (onboarding) {
       navigate("/profile", { replace: true });
       return { success: true };
     }
 
-  
     if (profile) {
       setSession({
         user: {
