@@ -1,4 +1,5 @@
- import absaLogo from '../assets/images/absa.png'
+import { UserPlus, Upload, FileText, TrendingUp, Download } from 'lucide-react'
+import absaLogo from '../assets/images/absa.png'
 import capitecLogo from '../assets/images/capitic.png'
 import fnbLogo from '../assets/images/fnb.png'
 import nedbankLogo from '../assets/images/netbank.png'
@@ -35,4 +36,37 @@ export const transactionTrend = [
   { date: 'Aug 11', transactions: 198, statements: 7 },
   { date: 'Aug 12', transactions: 167, statements: 5 },
   { date: 'Aug 13', transactions: 124, statements: 4 },
+]
+
+export const steps = [
+  {
+    icon: UserPlus,
+    title: 'Create Your Account',
+    description: 'Verify your email address. Your login details (employee ID and access key) are emailed to you, so check your inbox.',
+    number: '1',
+  },
+  {
+    icon: Upload,
+    title: 'Upload Statement',
+    description: 'Go to the statements page and upload a PDF from FNB, Capitec, Standard Bank, Absa, or Nedbank.',
+    number: '2',
+  },
+  {
+    icon: FileText,
+    title: 'Extract Transactions',
+    description: 'The system automatically reads your PDF and extracts every transaction, with no manual entry.',
+    number: '3',
+  },
+  {
+    icon: TrendingUp,
+    title: 'Review & Validate',
+    description: 'Check the extracted dates, amounts, and balances against your statement before exporting.',
+    number: '4',
+  },
+  {
+    icon: Download,
+    title: 'Export Your Data',
+    description: 'Download everything as a CSV or Excel file, ready for your records or further analysis.',
+    number: '5',
+  },
 ]

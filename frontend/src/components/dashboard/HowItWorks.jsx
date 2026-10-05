@@ -1,4 +1,4 @@
-import { Upload, FileText, TrendingUp, Download, ArrowRight } from 'lucide-react';
+import { UserPlus, Upload, FileText, TrendingUp, Download, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 // Each step gets its own gradient badge, cycling through the brand colors
@@ -9,35 +9,43 @@ const STEP_GRADIENTS = [
   'from-[#F59E0B] to-[#FBBF24]', // accent (amber)
   'from-[#A01A7D] to-[#C837A3]', // secondary (magenta)
   'from-[#00A896] to-[#00C9B7]', // primary → secondary blend
+  'from-[#F59E0B] to-[#FBBF24]', // accent (amber)
 ];
 
 function HowItWorks() {
   const navigate = useNavigate();
 
   const steps = [
+    // CHANGE: new first step explaining that login details arrive by email
+    {
+      icon: UserPlus,
+      title: 'Create Your Account',
+      description: 'Verify your email address. Your login details (employee ID and access key) are emailed to you, so check your inbox.',
+      number: '1',
+    },
     {
       icon: Upload,
       title: 'Upload Statement',
       description: 'Go to the Reader page and upload a PDF from FNB, Capitec, Standard Bank, Absa, or Nedbank.',
-      number: '1',
+      number: '2',
     },
     {
       icon: FileText,
       title: 'Extract Transactions',
-      description: 'The system automatically reads your PDF and extracts every transaction  no manual entry.',
-      number: '2',
+      description: 'The system automatically reads your PDF and extracts every transaction, with no manual entry.',
+      number: '3',
     },
     {
       icon: TrendingUp,
       title: 'Review & Validate',
       description: 'Check the extracted dates, amounts, and balances against your statement before exporting.',
-      number: '3',
+      number: '4',
     },
     {
       icon: Download,
       title: 'Export Your Data',
       description: 'Download everything as a CSV or Excel file, ready for your records or further analysis.',
-      number: '4',
+      number: '5',
     },
   ];
 
@@ -51,7 +59,7 @@ function HowItWorks() {
             How It Works
           </span>
           <h2 className="mt-4 text-3xl font-bold text-slate-900 md:text-4xl">
-            From PDF to spreadsheet in four steps
+            From PDF to spreadsheet in five steps
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-base text-slate-500">
             A simple, secure way to turn your bank statements into clean,
@@ -62,9 +70,10 @@ function HowItWorks() {
         {/* Connected Steps */}
         <div className="relative">
 
-          {/* Dotted connector line — sits behind the icon badges, desktop only */}
+          {/* Dotted connector line — sits behind the icon badges, large screens only
+              (on tablets the steps wrap into rows, so a single line would not connect them) */}
           <div
-            className="pointer-events-none absolute left-0 right-0 top-8 hidden h-px md:block"
+            className="pointer-events-none absolute left-0 right-0 top-8 hidden h-px lg:block"
             style={{
               backgroundImage:
                 'radial-gradient(circle, #F59E0B 1.5px, transparent 1.5px)',
@@ -73,15 +82,23 @@ function HowItWorks() {
             }}
           />
 
-          <div className="grid gap-10 md:grid-cols-4 md:gap-6">
+          {/* CHANGE: mobile = 1 column, tablet = 2 per row (last step centered),
+              desktop (lg) = 5 columns in one row */}
+          <div className="grid gap-x-6 gap-y-12 sm:grid-cols-6 lg:grid-cols-5 lg:gap-6">
             {steps.map((step, index) => {
               const Icon = step.icon;
+              const isLast = index === steps.length - 1;
               return (
-                <div key={step.number} className="relative flex flex-col items-center text-center md:items-center">
+                <div
+                  key={step.number}
+                  className={`relative flex flex-col items-center text-center sm:col-span-3 lg:col-span-1 ${
+                    isLast ? 'sm:col-start-2 lg:col-start-auto' : ''
+                  }`}
+                >
 
                   {/* Icon Badge */}
                   <div
-                    className={`relative z-10 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br shadow-lg shadow-slate-900/10 ${STEP_GRADIENTS[index % STEP_GRADIENTS.length]}`}
+                    className={`relative z-10 flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br shadow-lg shadow-slate-900/10 ${STEP_GRADIENTS[index % STEP_GRADIENTS.length]}`}
                   >
                     <Icon className="h-7 w-7 text-white" strokeWidth={2} />
                   </div>
@@ -97,7 +114,7 @@ function HowItWorks() {
                   </h3>
 
                   {/* Description */}
-                  <p className="mt-2 max-w-[220px] text-sm leading-relaxed text-slate-500">
+                  <p className="mt-2 max-w-70 text-sm lg:max-w-47.5 leading-relaxed text-slate-500">
                     {step.description}
                   </p>
 
@@ -126,7 +143,6 @@ function HowItWorks() {
         </div>
 
         {/* FAQ */}
-        
 
       </article>
     </section>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom"; // CHANGE: added for redirect
 import {
   ArrowRight,
   Check,
@@ -21,6 +22,9 @@ import { deleteFirebaseEmployeeAccount } from "../services/auth";
 import logo_2 from "../assets/logo-bg-remove.png";
 import DeleteAccount from "../components/dashboard/DeleteAccount";
 
+// CHANGE: set this to your real dashboard route
+const DASHBOARD_ROUTE = "/dashboard";
+
 const generateAccessKey = () => {
   const bytes = new Uint8Array(9);
 
@@ -33,6 +37,8 @@ const generateAccessKey = () => {
 };
 
 function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
+  const navigate = useNavigate(); // CHANGE: must stay above any early return
+
   const [step, setStep] = useState(1);
 
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
@@ -53,38 +59,37 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const [accountCreated, setAccountCreated] = useState(false);
   const [createdProfile, setCreatedProfile] = useState(null);
 
+  // CHANGE: tracks that setup finished, so cleanup never deletes a finished account
+  const [setupCompleted, setSetupCompleted] = useState(false);
+
   const [sessionToken] = useState(() =>
     sessionStorage.getItem("onboardingSessionToken")
   );
 
-  // Best-effort cleanup on tab/browser close or visibility change
-  // This is a safety net; the Cancel button is the primary cleanup mechanism
-  // Note: Browsers may stop requests during tab close, so this is not reliable
+  // Best-effort cleanup if the tab/browser is closed mid-setup.
+  // The Cancel button is the primary cleanup mechanism.
+  // CHANGE 1: skipped once setup is completed.
+  // CHANGE 2: removed the visibilitychange handler. It fired whenever the user
+  // switched tabs (e.g. to open the email with their code) and deleted the
+  // account they had just created.
   useEffect(() => {
-    if (!accountCreated || !username) return;
+    if (!accountCreated || !username || setupCompleted) return;
 
-    const handleBeforeUnload = (event) => {
-      // Best-effort async cleanup (may not complete)
+    const handleBeforeUnload = () => {
       deleteFirebaseEmployeeAccount(username).catch(() => {});
     };
 
-    const handleVisibilityChange = () => {
-      // If the tab becomes hidden/closed, attempt cleanup
-      if (document.hidden && accountCreated) {
-        deleteFirebaseEmployeeAccount(username).catch(() => {});
-      }
-    };
-
     window.addEventListener("beforeunload", handleBeforeUnload);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [accountCreated, username]);
+  }, [accountCreated, username, setupCompleted]);
 
-  if (session?.user) {
+  // CHANGE: only show the "Login details" card for an already-logged-in user,
+  // not while they are still inside the setup flow (accountCreated).
+  // This stops the card flashing in before the redirect to the dashboard.
+  if (session?.user && !accountCreated) {
     if (showDeleteAccount) {
       return (
         <DeleteAccount
@@ -238,11 +243,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     setIsSendingCode(true);
 
     try {
-      await sendVerificationCode(
-        sessionToken,
-        trimmedUsername,
-        trimmedEmail
-      );
+      await sendVerificationCode(sessionToken, trimmedUsername, trimmedEmail);
 
       setUsername(trimmedUsername);
       setEmail(trimmedEmail);
@@ -276,19 +277,12 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     setError("");
 
     try {
-      await sendVerificationCode(
-        sessionToken,
-        trimmedUsername,
-        trimmedEmail
-      );
+      await sendVerificationCode(sessionToken, trimmedUsername, trimmedEmail);
     } catch (err) {
       console.error("Failed to resend code:", err);
 
       setError(
-        describeApiError(
-          err,
-          "Couldn't resend the code. Please try again."
-        )
+        describeApiError(err, "Couldn't resend the code. Please try again.")
       );
     } finally {
       setIsSendingCode(false);
@@ -315,15 +309,11 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       const trimmedUsername = username.trim();
       const newKey = generateAccessKey();
 
-      const result = await createEmployeeAccount(
-        sessionToken,
-        newKey,
-        {
-          employeeID: trimmedUsername,
-          email: email.trim().toLowerCase(),
-          name: trimmedUsername,
-        }
-      );
+      const result = await createEmployeeAccount(sessionToken, newKey, {
+        employeeID: trimmedUsername,
+        email: email.trim().toLowerCase(),
+        name: trimmedUsername,
+      });
 
       setAccountCreated(true);
       setCredentialsSent(true);
@@ -360,16 +350,22 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const handleFinishSetup = async () => {
     setError("");
     setIsFinishing(true);
-    
+
     try {
       await finishSetup(sessionToken, createdProfile);
-      
+
       // Cleanup token from sessionStorage
       sessionStorage.removeItem("onboardingSessionToken");
-      
+
+      // CHANGE: mark finished so the unload cleanup can never delete this account
+      setSetupCompleted(true);
+
       onComplete?.({
         profile: createdProfile,
       });
+
+      // CHANGE: go to the dashboard; replace stops Back returning to setup
+      navigate(DASHBOARD_ROUTE, { replace: true });
     } catch (err) {
       console.error("finishSetup failed:", err);
       setError("Failed to finalize profile setup. Please try again.");
@@ -392,10 +388,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     try {
       await cancelSetup(sessionToken);
     } catch (err) {
-      console.error(
-        "Failed to clean up orphaned account on cancel:",
-        err
-      );
+      console.error("Failed to clean up orphaned account on cancel:", err);
 
       setError(
         "Setup was cancelled, but we couldn't fully clean up the account. Please contact an admin if you try this employee ID again."
@@ -611,9 +604,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                       ? "Sending code..."
                       : "Continue to verification"}
 
-                    {!isSendingCode && (
-                      <ArrowRight className="size-4" />
-                    )}
+                    {!isSendingCode && <ArrowRight className="size-4" />}
                   </button>
                 </>
               )}
@@ -690,16 +681,12 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     <button
                       type="button"
                       onClick={handleVerify}
-                      disabled={
-                        isVerifying || verificationCode.length !== 6
-                      }
+                      disabled={isVerifying || verificationCode.length !== 6}
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#A01A7D] focus:outline-none focus:ring-4 focus:ring-[#00A896] disabled:opacity-60"
                     >
                       {isVerifying ? "Verifying..." : "Verify email"}
 
-                      {!isVerifying && (
-                        <ArrowRight className="size-4" />
-                      )}
+                      {!isVerifying && <ArrowRight className="size-4" />}
                     </button>
                   </div>
                 </>
@@ -717,8 +704,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     </h3>
 
                     <p className="mt-1 max-w-sm text-sm leading-6 text-slate-500">
-                      Your access key has been generated and emailed to{" "}
-                      {email}.
+                      Your access key has been generated and emailed to {email}.
                     </p>
                   </div>
 
@@ -739,9 +725,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                       disabled={isFinishing}
                       className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-[#A01A7D] focus:outline-none focus:ring-4 focus:ring-[#00A896] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {isFinishing
-                        ? "Saving profile..."
-                        : "Finish setup"}
+                      {isFinishing ? "Saving profile..." : "Finish setup"}
 
                       {!isFinishing && (
                         <Check className="size-4 text-[#00A896]" />
@@ -753,10 +737,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
             </form>
 
             {error && (
-              <p
-                role="alert"
-                className="mt-4 text-sm font-medium text-red-600"
-              >
+              <p role="alert" className="mt-4 text-sm font-medium text-red-600">
                 {error}
               </p>
             )}
@@ -830,8 +811,8 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
                 <p className="mt-1">
                   Your employee ID and secure access key{" "}
-                  {credentialsSent ? "have been" : "will be"} emailed.
-                  Use these credentials to log in.
+                  {credentialsSent ? "have been" : "will be"} emailed. Use
+                  these credentials to log in.
                 </p>
               </div>
             </div>
@@ -850,7 +831,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     step >= 1 ? "bg-[#A01A7D]" : "bg-slate-200"
                   }`}
                 />
-
                 Create a unique username
               </li>
 
@@ -860,7 +840,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     step >= 2 ? "bg-[#A01A7D]" : "bg-slate-200"
                   }`}
                 />
-
                 Verify your email address
               </li>
 
@@ -870,7 +849,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                     step >= 3 ? "bg-[#A01A7D]" : "bg-slate-200"
                   }`}
                 />
-
                 Receive your access key
               </li>
             </ul>
