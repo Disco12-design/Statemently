@@ -90,8 +90,8 @@ function Login({ onLogin }) {
         <section className="flex min-h-155 flex-col justify-between border border-slate-200/60 bg-linear-to-b from-white via-white to-[#F7F5EE] p-6 shadow-sm sm:p-10 md:p-8 lg:min-h-155 lg:p-14">
           <div>
             <div className="mb-8 flex items-center gap-3 sm:mb-10">
-              <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:size-12">
-                <img src={logo} alt="AV Thomas & Associates logo" className="size-full object-cover" />
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden ">
+                <img src={logo} alt="AV Thomas & Associates logo" className="size-12 object-cover" />
               </div>
 
               <div className="min-w-0">

@@ -63,7 +63,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const [setupCompleted, setSetupCompleted] = useState(false);
 
   const [sessionToken] = useState(() =>
-    sessionStorage.getItem("onboardingSessionToken")
+    sessionStorage.getItem("onboardingSessionToken"),
   );
 
   // Best-effort cleanup if the tab/browser is closed mid-setup.
@@ -86,9 +86,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
     };
   }, [accountCreated, username, setupCompleted]);
 
-  // CHANGE: only show the "Login details" card for an already-logged-in user,
-  // not while they are still inside the setup flow (accountCreated).
-  // This stops the card flashing in before the redirect to the dashboard.
+  //
   if (session?.user && !accountCreated) {
     if (showDeleteAccount) {
       return (
@@ -177,7 +175,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
       return seconds
         ? `Too many attempts. Try again in about ${Math.ceil(
-            seconds / 60
+            seconds / 60,
           )} minute(s).`
         : "Too many attempts. Please try again later.";
     }
@@ -192,14 +190,14 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
   const handleStartVerification = async () => {
     if (accountCreated) {
       setError(
-        "An account has already been created for this session. Please finish or cancel setup."
+        "An account has already been created for this session. Please finish or cancel setup.",
       );
       return;
     }
 
     if (!sessionToken) {
       setError(
-        "Your onboarding session has expired or wasn't started properly. Please go back and re-enter the onboarding key."
+        "Your onboarding session has expired or wasn't started properly. Please go back and re-enter the onboarding key.",
       );
       return;
     }
@@ -226,7 +224,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
     if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
       setError(
-        "Employee ID can only contain letters, numbers, hyphens (-), and underscores (_) and no spacing."
+        "Employee ID can only contain letters, numbers, hyphens (-), and underscores (_) and no spacing.",
       );
       return;
     }
@@ -255,8 +253,8 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       setError(
         describeApiError(
           err,
-          "Couldn't send the verification email. Please try again."
-        )
+          "Couldn't send the verification email. Please try again.",
+        ),
       );
     } finally {
       setIsSendingCode(false);
@@ -282,7 +280,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       console.error("Failed to resend code:", err);
 
       setError(
-        describeApiError(err, "Couldn't resend the code. Please try again.")
+        describeApiError(err, "Couldn't resend the code. Please try again."),
       );
     } finally {
       setIsSendingCode(false);
@@ -324,22 +322,22 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
       if (err?.status === 401) {
         setError(
-          "That code is invalid, expired, or your session timed out. Please request a new code."
+          "That code is invalid, expired, or your session timed out. Please request a new code.",
         );
       } else if (err?.status === 409) {
         setError(
-          "That employee ID or email is already registered. Please go back and choose different details."
+          "That employee ID or email is already registered. Please go back and choose different details.",
         );
       } else if (err?.status === 400) {
         setError(
-          "The verification code is incorrect. Please check your email and try again."
+          "The verification code is incorrect. Please check your email and try again.",
         );
       } else {
         setError(
           describeApiError(
             err,
-            "We couldn't complete the account setup. Please try again."
-          )
+            "We couldn't complete the account setup. Please try again.",
+          ),
         );
       }
     } finally {
@@ -391,7 +389,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
       console.error("Failed to clean up orphaned account on cancel:", err);
 
       setError(
-        "Setup was cancelled, but we couldn't fully clean up the account. Please contact an admin if you try this employee ID again."
+        "Setup was cancelled, but we couldn't fully clean up the account. Please contact an admin if you try this employee ID again.",
       );
     } finally {
       setIsCancelling(false);
@@ -416,7 +414,10 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-5 py-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_310px] lg:py-10 xl:px-12">
+      {/* CHANGE: tablet (md → below lg) is a 70/30 split: form 70%, info 30%.
+          lg and up keep the original layout (fluid form + 310px sidebar).
+          Below md it stays a single stacked column. */}
+      <main className="mx-auto grid max-w-6xl gap-6 px-5 py-7 sm:px-8 md:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,1fr)_310px] lg:py-10 xl:px-12">
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="max-w-xl">
             <div className="flex items-center gap-3">
@@ -468,7 +469,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                 >
                   {step > 1 ? <Check className="size-4" /> : "1"}
                 </span>
-
                 Username
               </button>
 
@@ -497,7 +497,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                 >
                   {step > 2 ? <Check className="size-4" /> : "2"}
                 </span>
-
                 Verify email
               </button>
 
@@ -520,7 +519,6 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                 >
                   3
                 </span>
-
                 Finish
               </button>
             </div>
@@ -543,12 +541,13 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                       This will be used as your employee ID when you log in.
                     </p>
 
-                    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
-                      <UserRound className="size-4 text-slate-400" />
+                    <div className="group mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 shadow-sm shadow-slate-900/5 transition duration-200 hover:border-slate-300 focus-within:border-[#00A896] focus-within:bg-white focus-within:shadow-md focus-within:shadow-[#00A896]/10 focus-within:ring-4 focus-within:ring-[#00A896]/15">
+                      <UserRound className="size-4 shrink-0 text-slate-400 transition-colors group-focus-within:text-[#00A896]" />
 
                       <input
                         id="username"
                         autoComplete="username"
+                        placeholder="e.g. jane_doe"
                         value={username}
                         onChange={(event) => {
                           setUsername(event.target.value);
@@ -557,7 +556,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                             setError("");
                           }
                         }}
-                        className="w-full rounded-xl bg-slate-50 px-3 py-3 text-sm outline-none shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)]"
+                        className="w-full bg-transparent py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                       />
                     </div>
                   </div>
@@ -574,13 +573,14 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                       We will send your verification code here.
                     </p>
 
-                    <div className="mt-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-[#00A896] focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-50">
-                      <Mail className="size-4 text-slate-400" />
+                    <div className="group mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 shadow-sm shadow-slate-900/5 transition duration-200 hover:border-slate-300 focus-within:border-[#00A896] focus-within:bg-white focus-within:shadow-md focus-within:shadow-[#00A896]/10 focus-within:ring-4 focus-within:ring-[#00A896]/15">
+                      <Mail className="size-4 shrink-0 text-slate-400 transition-colors group-focus-within:text-[#00A896]" />
 
                       <input
                         id="email"
                         type="email"
                         autoComplete="email"
+                        placeholder="you@company.com"
                         value={email}
                         onChange={(event) => {
                           setEmail(event.target.value);
@@ -589,7 +589,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                             setError("");
                           }
                         }}
-                        className="w-full bg-transparent px-3 py-3 text-sm outline-none shadow-[0_8px_16px_-8px_rgba(0,0,0,0.5)]"
+                        className="w-full bg-transparent py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                       />
                     </div>
                   </div>
@@ -649,7 +649,7 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
                       value={verificationCode}
                       onChange={(event) => {
                         setVerificationCode(
-                          event.target.value.replace(/\D/g, "")
+                          event.target.value.replace(/\D/g, ""),
                         );
                         setError("");
                       }}
@@ -811,8 +811,8 @@ function Profile({ session, onComplete, onCancel, onAccountDeleted }) {
 
                 <p className="mt-1">
                   Your employee ID and secure access key{" "}
-                  {credentialsSent ? "have been" : "will be"} emailed. Use
-                  these credentials to log in.
+                  {credentialsSent ? "have been" : "will be"} emailed. Use these
+                  credentials to log in.
                 </p>
               </div>
             </div>
