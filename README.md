@@ -107,5 +107,5 @@ Since this deals with financial documents, security isn't an afterthought:
 
 ## Project status
 
-**v1.0.0** — active development. Built for AV Thomas & Associates.
+**v1.8.0** — active development. Built for AV Thomas & Associates.
 
